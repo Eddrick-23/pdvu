@@ -14,9 +14,14 @@ class SearchEngine {
 
   /**
    * @brief Search entire document for query string.
-   * @param query query string.
-   * @param stop stop token to cancel search.
-   * @returns std::optional<std::vector<int>> containing pages with query hits.
+   * @param query query text to search for.
+   * @param stop stop token used to request cancellation.
+   * @returns An optional containing matching zero-based paged indices. The vector is
+   * empty when no matches are found. Returns std::nullopt if cancelled.
+   *
+   * @note Pages that fail to search are skipped
+   * @note Cancellation is checked between pages and after the final page.
+   * An in-progress search is not interrupted.
    */
   [[nodiscard]] std::optional<std::vector<int>> request_search(std::string_view query,
                                                                std::stop_token stop) const;
