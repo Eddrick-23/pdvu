@@ -4,6 +4,7 @@
 
 #include "bounds.h"
 #include "plog/Log.h"
+#include "render_engine.h"
 #include "utils/logging.h"
 #include "utils/profiling.h"
 
