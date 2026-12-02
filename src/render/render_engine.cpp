@@ -21,7 +21,11 @@ RenderEngine::RenderEngine(const pdf::Parser& prototype_parser, int n_threads, b
 }
 
 RenderEngine::~RenderEngine() {
-  running = false;
+  // Prevent a lost shutdown notification between the predicate check and wait.
+  {
+    std::scoped_lock lock(state_mutex);
+    running = false;
+  }
   cv_worker.notify_all();
   if (worker.joinable()) worker.join();  // join back to main loop
 }
