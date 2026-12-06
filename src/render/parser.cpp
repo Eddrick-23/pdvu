@@ -140,7 +140,32 @@ SharedContext create_locked_context() {
     throw std::runtime_error("Failed to allocate MuPDF context");
   }
   fz_context* ctx = owner.get();
-  fz_try(ctx) { fz_register_document_handlers(ctx); }
+  fz_try(ctx) {
+    fz_register_document_handlers(ctx);
+
+    // intercept warning and error messages to log using PLOG rather than to terminal
+    fz_set_warning_callback(
+        ctx,
+        [](void*, const char* message) noexcept {
+          try {
+            PLOG_WARNING << "MuPDF: " << message;
+          } catch (...) {
+            // Logging failures must not escape to MuPDF
+          }
+        },
+        nullptr);
+
+    fz_set_error_callback(
+        ctx,
+        [](void*, const char* message) noexcept {
+          try {
+            PLOG_ERROR << "MuPDF: " << message;
+          } catch (...) {
+            // Logging failures must not escape to MuPDF
+          }
+        },
+        nullptr);
+  }
   fz_catch(ctx) {
     // since fz_context is wrapper with a custom deleter
     // The deleter will cleanup resources for us.

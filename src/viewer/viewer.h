@@ -4,6 +4,7 @@
 #include "pageview.h"
 #include "render/parser.h"
 #include "render/render_engine.h"
+#include "search/search_engine.h"
 #include "terminal/inputbar.h"
 #include "terminal/terminal.h"
 #include "ui_mode.h"
@@ -16,7 +17,7 @@ class Viewer {
    * support.
    */
   Viewer(std::unique_ptr<pdf::Parser> main_parser, std::unique_ptr<RenderEngine> render_engine,
-         bool use_shm);
+         std::unique_ptr<SearchEngine> search_engine, bool use_shm);
 
   /**
    * @brief Runs the application event and rendering loop.
@@ -128,7 +129,7 @@ class Viewer {
   /**
    * @brief Handles one input event while GoToPage is active.
    *
-   * Updates a m_go_to_page which holds a TUI::InputBar component.
+   * Updates m_go_to_page which holds a TUI::InputBar component.
    * The component tracks buffer and cursor state.
    * When the minimum-size guard is visible, only q is accepted and
    * requests application shutdown.
@@ -137,6 +138,19 @@ class Viewer {
    * @return true when the current mode should be redrawn immediately.
    */
   bool handle_go_to_page_input(const InputEvent& event);
+
+  /**
+   * @brief Handles one input event while Search is active.
+   *
+   * Updates m_search which holds a TUI::InputBar component.
+   * The component tracks buffer and cursor state.
+   * When the minimum-size guard is visible, only q is accepted and
+   * requests application shutdown.
+   *
+   * @param event Decoded terminal input event.
+   * @return true when the current mode should be redrawn immediately.
+   */
+  bool handle_search_input(const InputEvent& event);
 
   /**
    * @brief Handles one input event while Help is active.
@@ -209,6 +223,7 @@ class Viewer {
   Terminal m_term;                           // terminal data and raw mode
   std::unique_ptr<pdf::Parser> m_parser;     // parsing pdfs
   std::unique_ptr<RenderEngine> m_renderer;  // loading page frames
+  std::unique_ptr<SearchEngine> m_searcher;  // searching text
   PageView m_page_view;                      // zoom and panning handling
 
   /**
@@ -253,6 +268,11 @@ class Viewer {
     void reset() { input.reset(); }
   };
 
+  struct SearchState {
+    TUI::InputBar input{"SEARCH: "};
+    void reset() { input.reset(); }
+  };
+
   // current state
   viewer::UiMode m_ui_mode = viewer::UiMode::Browse;
   int m_current_page = 0;           ///< Desired zero-based page number
@@ -260,6 +280,7 @@ class Viewer {
   int m_rotation_degrees = 0;       ///< Desired clockwise rotation
   bool m_running = false;           ///< Controls main application loop
   GoToPageState m_go_to_page = {};  ///< Track Go To Page Ui state
+  SearchState m_search = {};        ///< Track Search Ui state
 
   // configuration
   bool m_shm_supported = false;  ///< Whether shared-memory transmission is enabled

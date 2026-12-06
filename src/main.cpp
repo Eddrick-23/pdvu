@@ -6,6 +6,8 @@
 #include <thread>
 
 #include "plog/Log.h"
+#include "render/render_engine.h"
+#include "search/search_engine.h"
 #include "utils/logging.h"
 #include "utils/profiling.h"
 #include "viewer/viewer.h"
@@ -102,9 +104,16 @@ int main(int argc, char** argv) {
     render_engine = std::make_unique<RenderEngine>(*parser, n_threads, enable_cache);
   }
 
-  // 3) set up viewer and run
+  // 3) setup search engine
+  std::unique_ptr<SearchEngine> search_engine = nullptr;
+  {
+    ZoneScopedN("Search engine setup");
+    search_engine = std::make_unique<SearchEngine>(*parser);
+  }
+
+  // 4) Inject dependencies to viewer and run
   try {
-    Viewer viewer(std::move(parser), std::move(render_engine), use_shm);
+    Viewer viewer(std::move(parser), std::move(render_engine), std::move(search_engine), use_shm);
     PLOG_INFO << "Start up complete, starting loop";
     viewer.run();  // start main loop
     PLOG_INFO << "Shutdown session";

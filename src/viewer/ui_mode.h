@@ -9,6 +9,7 @@ enum class UiMode {
   Browse,    ///< Normal document controls
   GoToPage,  ///< Page-number entry through TUI::InputBar
   Help,      ///< Viewing help ui page
+  Search,    ///< search-text entry through TUI::InputBar
 };
 
 struct ModePresentation {
@@ -25,6 +26,7 @@ struct ModePresentation {
           .show_bottom_status_bar = true,
           .show_input_cursor = false,
       };
+    case UiMode::Search:
     case UiMode::GoToPage:
       return {
           .redraw_on_page_frame = true,
