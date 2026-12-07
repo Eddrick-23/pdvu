@@ -1,11 +1,12 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <filesystem>
 #include <optional>
-#include <stop_token>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 
 #include "render/parser.h"
@@ -42,6 +43,20 @@ std::filesystem::path fixtures_dir() {
 
 auto pdf_file_path(std::string_view filename) { return fixtures_dir() / "pdf" / filename; }
 
+std::optional<SearchEngine::SearchCompletion> wait_for_result(SearchEngine& engine) {
+  using namespace std::chrono_literals;
+  const auto deadline = std::chrono::steady_clock::now() + 2s;
+
+  do {
+    if (auto result = engine.get_result()) {
+      return result;
+    }
+    std::this_thread::sleep_for(1ms);
+  } while (std::chrono::steady_clock::now() < deadline);
+
+  return std::nullopt;
+}
+
 TEST(SearchEngineTest, ReturnsOnlyPagesWithMatches) {
   NiceMock<MockParser> prototype;
 
@@ -58,12 +73,15 @@ TEST(SearchEngineTest, ReturnsOnlyPagesWithMatches) {
   });
 
   SearchEngine engine(prototype);
-  const auto result = engine.request_search("needle", {});
+  const auto id = engine.request_search("needle");
+  const auto result = wait_for_result(engine);
 
-  ASSERT_TRUE(result.has_value());
-  EXPECT_THAT(*result, testing::ElementsAre(1, 2));
+  ASSERT_TRUE(result.has_value()) << "Search did not complete";
+  EXPECT_EQ(result->id, id);
+  ASSERT_EQ(result->outcome, SearchEngine::SearchOutcome::Completed) << result->error_info;
+  EXPECT_THAT(result->matching_pages, testing::ElementsAre(1, 2));
 };
-TEST(SearchEngineTest, ReturnsNulloptWhenCancelled) {
+TEST(SearchEngineTest, ReturnsCancelledCompletion) {
   NiceMock<MockParser> prototype;
 
   ON_CALL(prototype, duplicate()).WillByDefault([]() {
@@ -79,12 +97,15 @@ TEST(SearchEngineTest, ReturnsNulloptWhenCancelled) {
   });
 
   SearchEngine engine(prototype);
-  std::stop_source stop;
-  stop.request_stop();
+  const auto id = engine.request_search("needle");
+  engine.cancel_search();
 
-  const auto result = engine.request_search("needle", stop.get_token());
+  const auto result = wait_for_result(engine);
 
-  EXPECT_FALSE(result.has_value());
+  ASSERT_TRUE(result.has_value()) << "Search did not complete";
+  EXPECT_EQ(result->id, id);
+  EXPECT_EQ(result->outcome, SearchEngine::SearchOutcome::Cancelled);
+  EXPECT_TRUE(result->matching_pages.empty());
 };
 
 TEST(SearchEngineIntegration, FindsMatchingPage) {
@@ -92,19 +113,27 @@ TEST(SearchEngineIntegration, FindsMatchingPage) {
   ASSERT_TRUE(parser.load_document(pdf_file_path("multi_page.pdf")));
 
   SearchEngine engine(parser);
-  auto result = engine.request_search("Page 2", {});
-  ASSERT_TRUE(result.has_value());
-  EXPECT_EQ(*result, std::vector<int>{1});
+  const auto id = engine.request_search("Page 2");
+  const auto result = wait_for_result(engine);
+
+  ASSERT_TRUE(result.has_value()) << "Search did not complete";
+  EXPECT_EQ(result->id, id);
+  ASSERT_EQ(result->outcome, SearchEngine::SearchOutcome::Completed) << result->error_info;
+  EXPECT_THAT(result->matching_pages, testing::ElementsAre(1));
 }
 
-TEST(SearchEngineIntegration, ReturnsNulloptWhenCancelled) {
+TEST(SearchEngineIntegration, ReturnsCancelledCompletion) {
   auto parser = pdf::MuPDFParser(false);
   ASSERT_TRUE(parser.load_document(pdf_file_path("multi_page.pdf")));
 
   SearchEngine engine(parser);
-  std::stop_source stop;
-  stop.request_stop();
-  auto result = engine.request_search("Page 2", stop.get_token());
-  ASSERT_FALSE(result.has_value());
+  const auto id = engine.request_search("Page 2");
+  engine.cancel_search();
+  const auto result = wait_for_result(engine);
+
+  ASSERT_TRUE(result.has_value()) << "Search did not complete";
+  EXPECT_EQ(result->id, id);
+  EXPECT_EQ(result->outcome, SearchEngine::SearchOutcome::Cancelled);
+  EXPECT_TRUE(result->matching_pages.empty());
 }
 }  // namespace

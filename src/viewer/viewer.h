@@ -75,6 +75,13 @@ class Viewer {
   bool fetch_latest_frame();
 
   /**
+   * @brief Polls the search engine for matching pages in search results.
+   *
+   * @return true when a new search result is received; otherwise false.
+   */
+  bool fetch_search_result();
+
+  /**
    * @brief Builds the terminal sequence that places the latest page image.
    *
    * Calculates source cropping and target placement from the displayed bitmap
@@ -270,7 +277,13 @@ class Viewer {
 
   struct SearchState {
     TUI::InputBar input{"SEARCH: "};
-    void reset() { input.reset(); }
+    std::optional<SearchEngine::RequestId> active_id;
+    std::string submitted_query;
+    void reset() {
+      input.reset();
+      active_id.reset();
+      submitted_query.clear();
+    }
   };
 
   // current state
