@@ -100,6 +100,32 @@ std::string bottom_status_bar(const TermSize& ts, float current_zoom_level, int 
   return result;
 }
 
+std::string search_status_bar(const TermSize& ts, std::string_view query) {
+  if (is_window_too_small(ts)) {
+    return {};
+  }
+
+  constexpr std::string_view cancel_hint = "Esc cancel";
+  // Leave the final column unused to avoid wrapping on the terminal's last row.
+  const auto width = static_cast<std::size_t>(ts.columns - 1);
+  const auto message_width = width - cancel_hint.size() - 1;
+  std::string left_text = std::format("SEARCHING: \"{}\"", query);
+  // Search input is currently ASCII, so byte lengths match terminal columns.
+  if (left_text.size() > message_width) {
+    left_text.resize(message_width - 3);
+    left_text += "...";
+  }
+  left_text.resize(width - cancel_hint.size(), ' ');
+
+  std::string result;
+  result += terminal::move_cursor(ts.rows, 1);  // move to last row
+  result += "\033[2K\033[7m";                   // clear line and invert colours
+  result += left_text;
+  result += cancel_hint;
+  result += "\033[0m";  // Reset colors
+  return result;
+}
+
 std::string guard_message(const TermSize& ts) {
   std::string result;
   result.reserve(256);  // preallocate rough estimate
