@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <exception>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -33,6 +34,7 @@ class MockParser : public pdf::Parser {
 using ::testing::_;
 using ::testing::NiceMock;
 using ::testing::Return;
+using ::testing::Throw;
 
 constexpr std::string_view g_fixtures_dir = PDVU_TEST_FIXTURES_DIR;
 
@@ -108,6 +110,26 @@ TEST(SearchEngineTest, ReturnsCancelledCompletion) {
   EXPECT_TRUE(result->matching_pages.empty());
 };
 
+TEST(SearchEngineTest, ParserExceptionReturnsFailedCompletion) {
+  NiceMock<MockParser> prototype;
+
+  ON_CALL(prototype, duplicate()).WillByDefault([]() {
+    auto parser = std::make_unique<NiceMock<MockParser>>();
+    ON_CALL(*parser, num_pages()).WillByDefault(Return(3));
+    ON_CALL(*parser, search_page(_, _)).WillByDefault(Throw(std::runtime_error("error in search")));
+    return parser;
+  });
+
+  SearchEngine engine(prototype);
+  const auto id = engine.request_search("needle");
+  const auto result = wait_for_result(engine);
+
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(result->id, id);
+  EXPECT_EQ(result->outcome, SearchEngine::SearchOutcome::Failed);
+  EXPECT_TRUE(result->matching_pages.empty());
+};
+
 TEST(SearchEngineIntegration, FindsMatchingPage) {
   auto parser = pdf::MuPDFParser(false);
   ASSERT_TRUE(parser.load_document(pdf_file_path("multi_page.pdf")));
@@ -136,4 +158,5 @@ TEST(SearchEngineIntegration, ReturnsCancelledCompletion) {
   EXPECT_EQ(result->outcome, SearchEngine::SearchOutcome::Cancelled);
   EXPECT_TRUE(result->matching_pages.empty());
 }
+
 }  // namespace
