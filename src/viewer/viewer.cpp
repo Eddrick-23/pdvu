@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdio>
+#include <exception>
 #include <optional>
 #include <print>
 #include <string_view>
@@ -441,13 +442,21 @@ bool Viewer::handle_search_input(const InputEvent& event) {
         transition_to(viewer::UiMode::Browse);
         return true;
       }
-      PLOG_INFO << "submitted search request: " << m_search.input.value();
-
       // TODO perhaps a bottom bar ui to track search result and show how to navigate highlights?
 
-      // TODO add stop token support later
-      m_search.submitted_query = std::string(m_search.input.value());
-      m_search.active_id = m_searcher->request_search(m_search.submitted_query);
+      try {
+        m_search.input.clear_error();
+        m_search.submitted_query = std::string(m_search.input.value());
+        m_search.active_id = m_searcher->request_search(m_search.submitted_query);
+      } catch (const std::exception& e) {
+        m_searcher->cancel_search();
+        m_search.active_id.reset();
+        m_search.submitted_query.clear();
+
+        m_search.input.set_error("SEARCH FAILED: ");
+        PLOG_ERROR << "Could not submit search: " << e.what();
+        return true;
+      }
 
       PLOG_INFO << "Submitted search: " << m_search.submitted_query;
       return true;
@@ -637,13 +646,18 @@ void Viewer::draw_for_current_mode() {
     case viewer::UiMode::Search:
       draw_latest_frame(true, policy.show_bottom_status_bar);
       if (!window_too_small) {
-        std::print("{}", m_search.input.render_sequence(ts));
+        if (m_search.active_id) {
+          std::print("{}", TUI::search_status_bar(ts, m_search.submitted_query));
+        } else {
+          std::print("{}", m_search.input.render_sequence(ts));
+        }
         std::fflush(stdout);
       }
       break;
   }
 
-  if (policy.show_input_cursor && !window_too_small) {
+  const bool searching = m_ui_mode == viewer::UiMode::Search && m_search.active_id.has_value();
+  if (policy.show_input_cursor && !window_too_small && !searching) {
     terminal::show_cursor();
   } else {
     terminal::hide_cursor();

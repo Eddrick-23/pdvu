@@ -68,6 +68,11 @@ std::string top_status_bar(const TermSize& ts, const std::string& left, const st
 /// key-binding hints, current rotation, and current zoom level.
 std::string bottom_status_bar(const TermSize& ts, float current_zoom_level, int rotation);
 
+/// Returns an inverted-colour bottom bar with the clipped ASCII search query
+/// and an Esc cancellation hint, leaving the final column unused.
+/// Returns an empty sequence when the minimum-window-size guard is active.
+std::string search_status_bar(const TermSize& ts, std::string_view query);
+
 /// Renders the "terminal too small" message shown in place of normal UI
 /// whenever the terminal is below MIN_COLS x MIN_ROWS.
 std::string guard_message(const TermSize& ts);
