@@ -15,6 +15,8 @@ set(CORE_SOURCES
     utils/shm.cpp
     search/search_engine.cpp
     search/search_engine.h
+    viewer/search_controller.h
+    viewer/search_controller.cpp
 )
 
 # create core library
