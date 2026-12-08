@@ -100,13 +100,13 @@ std::string bottom_status_bar(const TermSize& ts, float current_zoom_level, int 
   return result;
 }
 
-std::string search_status_bar(const TermSize& ts, std::string_view query) {
+std::string searching_status_bar(const TermSize& ts, std::string_view query) {
   if (is_window_too_small(ts)) {
     return {};
   }
 
   constexpr std::string_view cancel_hint = "Esc cancel";
-  // Leave the final column unused to avoid wrapping on the terminal's last row.
+  // Keep text out of the final column; the background still fills the whole row.
   const auto width = static_cast<std::size_t>(ts.columns - 1);
   const auto message_width = width - cancel_hint.size() - 1;
   std::string left_text = std::format("SEARCHING: \"{}\"", query);
@@ -120,8 +120,64 @@ std::string search_status_bar(const TermSize& ts, std::string_view query) {
   std::string result;
   result += terminal::move_cursor(ts.rows, 1);  // move to last row
   result += "\033[2K\033[7m";                   // clear line and invert colours
+  result += std::string(static_cast<std::size_t>(ts.columns), ' ');
+  result += terminal::move_cursor(ts.rows, 1);  // cancel pending wrap before writing text
   result += left_text;
   result += cancel_hint;
+  result += "\033[0m";  // Reset colors
+  return result;
+}
+
+std::string search_result_status_bar(const TermSize& ts, std::string_view query,
+                                     std::size_t matching_pages) {
+  if (is_window_too_small(ts)) {
+    return {};
+  }
+
+  // Keep text out of the final column; the background still fills the whole row.
+  const auto width = static_cast<std::size_t>(ts.columns - 1);
+  const std::string summary =
+      matching_pages == 0
+          ? "No matches"
+          : std::format("{} {}", matching_pages, matching_pages == 1 ? "page" : "pages");
+
+  const std::string hint_no_matches =
+      std::format("/ edit {} Esc close", symbols::box_single_line.at(179));
+  const std::string hint_with_matches = std::format("n next {} N prev {} / edit {} Esc close",
+                                                    symbols::box_single_line.at(179),
+                                                    symbols::box_single_line.at(179),
+                                                    symbols::box_single_line.at(179));
+
+  std::string hints = matching_pages == 0 ? hint_no_matches : hint_with_matches;
+
+  // Keep the count visible and reserve some room for the query when possible.
+  if (summary.size() + 3 + static_cast<std::size_t>(helpers::visible_length(hints)) + 12 > width) {
+    hints = matching_pages == 0 ? "/ Esc" : "n/N / Esc";
+  }
+  const std::string right_text =
+      std::format("{} {} {}", summary, symbols::box_single_line.at(179), hints);
+  const int right_columns = helpers::visible_length(right_text);
+  const auto message_width = width - static_cast<std::size_t>(right_columns) - 1;
+  std::string left_text = std::format("\"{}\"", query);
+  // Search input is currently ASCII, so byte lengths match terminal columns.
+  if (left_text.size() > message_width) {
+    if (message_width >= 3) {
+      left_text.resize(message_width - 3);
+      left_text += "...";
+    } else {
+      left_text.resize(message_width);
+    }
+  }
+
+  std::string result;
+  result += terminal::move_cursor(ts.rows, 1);  // move to last row
+  result += "\033[2K\033[7m";                   // clear line and invert colours
+  result += std::string(static_cast<std::size_t>(ts.columns), ' ');
+  result += terminal::move_cursor(ts.rows, 1);  // cancel pending wrap before writing text
+  result += left_text;
+  // Position by visible columns: box-drawing separators contain multiple UTF-8 bytes.
+  result += terminal::move_cursor(ts.rows, ts.columns - right_columns);
+  result += right_text;
   result += "\033[0m";  // Reset colors
   return result;
 }

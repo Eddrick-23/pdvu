@@ -59,6 +59,13 @@ class SearchController {
   SearchEngine& m_engine;  ///< Borrowed engine; search requests are managed here
   TUI::InputBar m_input{"SEARCH: "};
   std::optional<SearchEngine::RequestId> m_active_id;
-  // std::optional<SearchEngine::SearchCompletion> m_search_result; // TODO for search completion
+  std::optional<SearchEngine::SearchCompletion> m_search_result;
   std::string m_submitted_query;
+
+  enum class SearchPhase {
+    Editing,
+    Searching,
+    Results,
+  };
+  SearchPhase m_phase = SearchPhase::Editing;
 };

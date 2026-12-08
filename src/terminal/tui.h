@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <functional>
 #include <string>
 
@@ -69,9 +70,17 @@ std::string top_status_bar(const TermSize& ts, const std::string& left, const st
 std::string bottom_status_bar(const TermSize& ts, float current_zoom_level, int rotation);
 
 /// Returns an inverted-colour bottom bar with the clipped ASCII search query
-/// and an Esc cancellation hint, leaving the final column unused.
+/// and an Esc cancellation hint. Background fills the row; text reserves the last column.
 /// Returns an empty sequence when the minimum-window-size guard is active.
-std::string search_status_bar(const TermSize& ts, std::string_view query);
+std::string searching_status_bar(const TermSize& ts, std::string_view query);
+
+/// Returns an inverted-colour bottom bar with the clipped ASCII query, matching
+/// page count, and next/previous, edit, and close hints. Zero matches are explicit
+/// and omit navigation hints. Hints are compacted in narrow terminals.
+/// Background fills the row; text reserves the last column. Returns empty when
+/// the size guard is active.
+std::string search_result_status_bar(const TermSize& ts, std::string_view query,
+                                    std::size_t matching_pages);
 
 /// Renders the "terminal too small" message shown in place of normal UI
 /// whenever the terminal is below MIN_COLS x MIN_ROWS.

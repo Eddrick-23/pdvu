@@ -7,8 +7,10 @@
 SearchController::SearchController(SearchEngine& engine) : m_engine(engine) {}
 
 void SearchController::enter() {
+  m_phase = SearchPhase::Editing;
   m_engine.cancel_search();
   m_active_id.reset();
+  m_search_result.reset();
   m_input.reset();
   m_submitted_query.clear();
 }
@@ -16,15 +18,25 @@ void SearchController::enter() {
 void SearchController::leave() {
   m_engine.cancel_search();
   m_active_id.reset();
+  m_search_result.reset();
   m_input.reset();
   m_submitted_query.clear();
 }
 
 SearchController::SearchInputResponse SearchController::handle_input(const InputEvent& event) {
   if (event.key == key_escape) {
+    if (m_phase == SearchPhase::Editing && m_search_result.has_value()) {
+      m_phase = SearchPhase::Results;
+      return SearchInputResponse{.close_search = false};
+    }
     return SearchInputResponse{.close_search = true};
   }
-  if (m_active_id) {  // block editing while a search is active
+
+  // TODO "/" allows transition from Results back to editing
+  // TODO <- and -> for page scrolling while in results mode
+  // TODO n/N in results mode to jump to next and previous matching pages
+
+  if (m_phase != SearchPhase::Editing) {
     return SearchInputResponse{};
   }
 
@@ -35,14 +47,11 @@ SearchController::SearchInputResponse SearchController::handle_input(const Input
       m_input.clear_error();
       return SearchInputResponse{.redraw = true};
     case TUI::InputBar::Action::Cancelled:
-      // TODO have to set based on whether we have an active search result
-      // If already have result then shouldn't close search
       return SearchInputResponse{.redraw = true, .close_search = true};
     case TUI::InputBar::Action::Submitted:
       if (m_input.value().empty()) {  // do nothing on empty inputs
         return SearchInputResponse{.redraw = true, .close_search = true};
       }
-      // TODO perhaps a bottom bar ui to track search result and show how to navigate highlights?
 
       try {
         m_input.clear_error();
@@ -59,6 +68,7 @@ SearchController::SearchInputResponse SearchController::handle_input(const Input
       }
 
       PLOG_INFO << "Submitted search: " << m_submitted_query;
+      m_phase = SearchPhase::Searching;
       return SearchInputResponse{.consumed = true, .redraw = true};
   }
 
@@ -79,16 +89,20 @@ bool SearchController::update() {
 
   switch (result->outcome) {
     case SearchEngine::SearchOutcome::Completed:
-      PLOG_INFO << "Found " << result->matching_pages.size() << " matching pages";
+      m_search_result = std::move(result);  // take ownership of new result
+      m_phase = SearchPhase::Results;
+      PLOG_INFO << "Found " << m_search_result->matching_pages.size() << " matching pages";
       break;
 
     case SearchEngine::SearchOutcome::Cancelled:
       PLOG_INFO << "Search cancelled";
+      m_phase = SearchPhase::Editing;
       break;
 
     case SearchEngine::SearchOutcome::Failed:
       PLOG_ERROR << "Search failed: " << result->error_info;
       m_input.set_error("SEARCH FAILED: ");
+      m_phase = SearchPhase::Editing;
       break;
   }
 
@@ -96,16 +110,24 @@ bool SearchController::update() {
 }
 
 SearchController::SearchPresentation SearchController::presentation(const TermSize& ts) {
-  // TODO if search complete then render completed status bar;
-  if (!m_active_id) {
-    return SearchPresentation{
-        .bottom_bar_sequence = m_input.render_sequence(ts),
-        .show_cursor = true,
-    };
+  switch (m_phase) {
+    case SearchPhase::Editing:
+      return SearchPresentation{
+          .bottom_bar_sequence = m_input.render_sequence(ts),
+          .show_cursor = true,
+      };
+    case SearchPhase::Searching:
+      return SearchPresentation{
+          .bottom_bar_sequence = TUI::searching_status_bar(ts, m_submitted_query),
+          .show_cursor = false,
+      };
+    case SearchPhase::Results:
+      return SearchPresentation{
+          .bottom_bar_sequence = TUI::search_result_status_bar(
+              ts, m_submitted_query, m_search_result->matching_pages.size()),
+          .show_cursor = false,
+      };
   }
 
-  return SearchPresentation{
-      .bottom_bar_sequence = TUI::search_status_bar(ts, m_submitted_query),
-      .show_cursor = false,
-  };
+  return {};
 }
