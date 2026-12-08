@@ -49,8 +49,7 @@ class SearchController {
   bool update();
 
   /**
-   * @brief Returns sequence to render ui based on internal search state
-   * @param ts
+   * @brief Returns sequence to render ui based on internal search state.
    * @return SearchPresentation containing bottom bar sequence and whether to show cursor.
    */
   SearchPresentation presentation(const TermSize& ts);
