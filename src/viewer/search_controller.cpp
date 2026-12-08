@@ -1,0 +1,192 @@
+#include "search_controller.h"
+
+#include "plog/Log.h"
+#include "search/search_engine.h"
+#include "terminal/tui.h"
+
+SearchController::SearchController(SearchEngine& engine) : m_engine(engine) {}
+
+void SearchController::enter() {
+  m_phase = SearchPhase::Editing;
+  m_engine.cancel_search();
+  m_active_id.reset();
+  m_completed.reset();
+  m_input.reset();
+  m_submitted_query.clear();
+}
+
+void SearchController::leave() {
+  m_engine.cancel_search();
+  m_active_id.reset();
+  m_completed.reset();
+  m_input.reset();
+  m_submitted_query.clear();
+}
+
+SearchController::SearchInputResponse SearchController::handle_input(const InputEvent& event) {
+  switch (m_phase) {
+    case SearchPhase::Editing:
+      return handle_input_editing(event);
+    case SearchPhase::Searching:
+      return handle_input_searching(event);
+    case SearchPhase::Results:
+      return handle_input_results(event);
+  }
+  return {};
+}
+
+SearchController::SearchInputResponse SearchController::handle_input_editing(
+    const InputEvent& event) {
+  if (event.key == key_escape) {
+    if (m_completed.has_value()) {
+      m_phase = SearchPhase::Results;
+      return SearchInputResponse{.redraw = true};
+    }
+    return SearchInputResponse{.close_search = true};
+  }
+
+  switch (m_input.handle(event)) {
+    case TUI::InputBar::Action::None:
+      return {};
+    case TUI::InputBar::Action::Changed:
+      m_input.clear_error();
+      return SearchInputResponse{.redraw = true};
+    case TUI::InputBar::Action::Cancelled:
+      return SearchInputResponse{.redraw = true, .close_search = true};
+    case TUI::InputBar::Action::Submitted:
+      if (m_input.value().empty()) {  // do nothing on empty inputs
+        return SearchInputResponse{.redraw = true, .close_search = true};
+      }
+
+      try {
+        m_input.clear_error();
+        m_submitted_query = std::string(m_input.value());
+        m_active_id = m_engine.request_search(m_submitted_query);
+      } catch (const std::exception& e) {
+        m_engine.cancel_search();
+        m_active_id.reset();
+        m_submitted_query.clear();
+
+        m_input.set_error("SEARCH FAILED: ");
+        PLOG_ERROR << "Could not submit search: " << e.what();
+        return SearchInputResponse{.redraw = true};
+      }
+
+      PLOG_INFO << "Submitted search: " << m_submitted_query;
+      m_phase = SearchPhase::Searching;
+      return SearchInputResponse{.consumed = true, .redraw = true};
+  }
+  return {};
+}
+
+SearchController::SearchInputResponse SearchController::handle_input_searching(
+    const InputEvent& event) {
+  if (event.key == key_escape) {
+    if (m_completed.has_value()) {
+      m_engine.cancel_search();
+      m_active_id.reset();
+      m_phase = SearchPhase::Results;
+      return SearchInputResponse{.redraw = true};
+    }
+    return SearchInputResponse{.close_search = true};
+  }
+  return {};
+}
+
+SearchController::SearchInputResponse SearchController::handle_input_results(
+    const InputEvent& event) {
+  if (event.key == key_escape) {
+    return SearchInputResponse{.close_search = true};
+  }
+
+  switch (event.key) {
+    case key_char:
+      if (event.char_value == '/') {
+        m_phase = SearchPhase::Editing;
+        return SearchInputResponse{.redraw = true};
+      }
+      if (event.char_value == 'n') {
+        // TODO
+        PLOG_INFO << "jump to next matching page";
+      }
+      if (event.char_value == 'N') {
+        // TODO
+        PLOG_INFO << "jump to previous matching page";
+      }
+      break;
+    case key_left_arrow:
+      // TODO
+      PLOG_INFO << "scroll left";
+      break;
+    case key_right_arrow:
+      // TODO
+      PLOG_INFO << "scroll right";
+      break;
+    default:
+      break;
+  }
+
+  // Page changes may require updating the SearchInputResponse to tell viewer to change pages
+  // or have the viewer provide callbacks
+  return {};
+}
+
+bool SearchController::update() {
+  auto result = m_engine.get_result();
+  if (!result) {
+    return false;
+  }
+
+  if (!m_active_id || result->id != *m_active_id) {
+    return false;
+  }
+
+  m_active_id.reset();
+
+  switch (result->outcome) {
+    case SearchEngine::SearchOutcome::Completed:
+      m_completed = CompletedSearch{
+          .query = m_submitted_query,
+          .matching_pages = std::move(result->matching_pages),
+      };
+      m_phase = SearchPhase::Results;
+      PLOG_INFO << "Found " << m_completed->matching_pages.size() << " matching pages";
+      break;
+
+    case SearchEngine::SearchOutcome::Cancelled:
+      PLOG_INFO << "Search cancelled";
+      m_phase = SearchPhase::Editing;
+      break;
+
+    case SearchEngine::SearchOutcome::Failed:
+      PLOG_ERROR << "Search failed: " << result->error_info;
+      m_input.set_error("SEARCH FAILED: ");
+      m_phase = SearchPhase::Editing;
+      break;
+  }
+
+  return true;
+}
+
+SearchController::SearchPresentation SearchController::presentation(const TermSize& ts) {
+  switch (m_phase) {
+    case SearchPhase::Editing:
+      return SearchPresentation{
+          .bottom_bar_sequence = m_input.render_sequence(ts),
+          .show_cursor = true,
+      };
+    case SearchPhase::Searching:
+      return SearchPresentation{
+          .bottom_bar_sequence = TUI::searching_status_bar(ts, m_submitted_query),
+          .show_cursor = false,
+      };
+    case SearchPhase::Results:
+      return SearchPresentation{
+          .bottom_bar_sequence = TUI::search_result_status_bar(
+              ts, m_completed->query, m_completed->matching_pages.size()),
+          .show_cursor = false,
+      };
+  }
+
+  return {};
+}

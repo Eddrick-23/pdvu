@@ -5,6 +5,7 @@
 #include "render/parser.h"
 #include "render/render_engine.h"
 #include "search/search_engine.h"
+#include "search_controller.h"
 #include "terminal/inputbar.h"
 #include "terminal/terminal.h"
 #include "ui_mode.h"
@@ -75,13 +76,6 @@ class Viewer {
   bool fetch_latest_frame();
 
   /**
-   * @brief Polls the search engine for matching pages in search results.
-   *
-   * @return true when a new search result is received; otherwise false.
-   */
-  bool fetch_search_result();
-
-  /**
    * @brief Builds the terminal sequence that places the latest page image.
    *
    * Calculates source cropping and target placement from the displayed bitmap
@@ -145,19 +139,6 @@ class Viewer {
    * @return true when the current mode should be redrawn immediately.
    */
   bool handle_go_to_page_input(const InputEvent& event);
-
-  /**
-   * @brief Handles one input event while Search is active.
-   *
-   * Updates m_search which holds a TUI::InputBar component.
-   * The component tracks buffer and cursor state.
-   * When the minimum-size guard is visible, only q is accepted and
-   * requests application shutdown.
-   *
-   * @param event Decoded terminal input event.
-   * @return true when the current mode should be redrawn immediately.
-   */
-  bool handle_search_input(const InputEvent& event);
 
   /**
    * @brief Handles one input event while Help is active.
@@ -275,17 +256,6 @@ class Viewer {
     void reset() { input.reset(); }
   };
 
-  struct SearchState {
-    TUI::InputBar input{"SEARCH: "};
-    std::optional<SearchEngine::RequestId> active_id;
-    std::string submitted_query;
-    void reset() {
-      input.reset();
-      active_id.reset();
-      submitted_query.clear();
-    }
-  };
-
   // current state
   viewer::UiMode m_ui_mode = viewer::UiMode::Browse;
   int m_current_page = 0;           ///< Desired zero-based page number
@@ -293,7 +263,7 @@ class Viewer {
   int m_rotation_degrees = 0;       ///< Desired clockwise rotation
   bool m_running = false;           ///< Controls main application loop
   GoToPageState m_go_to_page = {};  ///< Track Go To Page Ui state
-  SearchState m_search = {};        ///< Track Search Ui state
+  SearchController m_search;        ///< Track Search Ui state
 
   // configuration
   bool m_shm_supported = false;  ///< Whether shared-memory transmission is enabled

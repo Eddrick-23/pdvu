@@ -5,7 +5,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdio>
-#include <exception>
 #include <optional>
 #include <print>
 #include <string_view>
@@ -67,11 +66,12 @@ std::optional<int> parse_page_index(std::string_view input, int total_pages) {
 
 Viewer::Viewer(std::unique_ptr<pdf::Parser> main_parser,
                std::unique_ptr<RenderEngine> render_engine,
-               std::unique_ptr<SearchEngine> search_engine, bool use_shm) {
+               std::unique_ptr<SearchEngine> search_engine, bool use_shm)
+    : m_parser(std::move(main_parser)),
+      m_renderer(std::move(render_engine)),
+      m_searcher(std::move(search_engine)),
+      m_search(*m_searcher) {
   ZoneScopedN("Viewer setup");
-  m_renderer = std::move(render_engine);
-  m_parser = std::move(main_parser);
-  m_searcher = std::move(search_engine);
   m_total_pages = m_parser->num_pages();
   m_shm_supported = use_shm && Shm::is_shm_supported();
 }
@@ -101,7 +101,7 @@ void Viewer::run() {
     }
 
     // TODO need to use this to draw highlights in the future
-    need_redraw |= fetch_search_result();
+    need_redraw |= m_ui_mode == viewer::UiMode::Search && m_search.update();
 
     if (fetch_latest_frame()) {
       const auto policy = viewer::presentation_for(m_ui_mode);
@@ -171,36 +171,6 @@ bool Viewer::fetch_latest_frame() {
   }
   m_render.latest_frame = std::move(result_opt.value());  // store latest frame
   return true;
-}
-
-bool Viewer::fetch_search_result() {
-  auto result = m_searcher->get_result();
-  if (!result) {
-    return false;
-  }
-
-  if (!m_search.active_id || result->id != *m_search.active_id) {
-    return false;
-  }
-
-  m_search.active_id.reset();
-
-  switch (result->outcome) {
-    case SearchEngine::SearchOutcome::Completed:
-      PLOG_INFO << "Found " << result->matching_pages.size() << " matching pages";
-      break;
-
-    case SearchEngine::SearchOutcome::Cancelled:
-      PLOG_INFO << "Search cancelled";
-      break;
-
-    case SearchEngine::SearchOutcome::Failed:
-      PLOG_ERROR << "Search failed: " << result->error_info;
-      m_search.input.set_error("SEARCH FAILED: ");
-      break;
-  }
-
-  return m_ui_mode == viewer::UiMode::Search;
 }
 
 std::string Viewer::latest_frame_sequence(const FrameDisplayParams& params) {
@@ -274,12 +244,6 @@ std::string Viewer::latest_frame_sequence(const FrameDisplayParams& params) {
 
 void Viewer::draw_latest_frame(bool with_top_bar, bool with_bottom_bar) {
   const TermSize ts = m_term.get_terminal_size();
-
-  if (TUI::is_window_too_small(ts)) {
-    std::print("{}", TUI::guard_message(ts));
-    std::fflush(stdout);
-    return;
-  }
 
   const bool preview_pending = m_render.latest_frame.req_id != m_render.target_state.req_id;
   if (preview_pending && !is_preview_compatible()) {
@@ -366,13 +330,6 @@ bool Viewer::handle_page_pan(char key) {
 }
 
 bool Viewer::handle_go_to_page_input(const InputEvent& event) {
-  if (TUI::is_window_too_small(m_term.get_terminal_size())) {
-    if (event.key == key_char && event.char_value == 'q') {
-      m_running = false;
-    }
-    return false;
-  }
-
   switch (m_go_to_page.input.handle(event)) {
     case TUI::InputBar::Action::None:
       return false;
@@ -411,60 +368,6 @@ bool Viewer::handle_go_to_page_input(const InputEvent& event) {
   return false;
 }
 
-bool Viewer::handle_search_input(const InputEvent& event) {
-  if (event.key == key_escape) {
-    transition_to(viewer::UiMode::Browse);
-    return true;
-  }
-
-  if (TUI::is_window_too_small(m_term.get_terminal_size())) {
-    if (event.key == key_char && event.char_value == 'q') {
-      m_running = false;
-    }
-    return false;
-  }
-
-  if (m_search.active_id) {  // block editing while a search is active
-    return false;
-  }
-
-  switch (m_search.input.handle(event)) {
-    case TUI::InputBar::Action::None:
-      return false;
-    case TUI::InputBar::Action::Changed:
-      m_search.input.clear_error();
-      return true;
-    case TUI::InputBar::Action::Cancelled:
-      transition_to(viewer::UiMode::Browse);
-      return true;
-    case TUI::InputBar::Action::Submitted:
-      if (m_search.input.value().empty()) {  // do nothing on empty inputs
-        transition_to(viewer::UiMode::Browse);
-        return true;
-      }
-      // TODO perhaps a bottom bar ui to track search result and show how to navigate highlights?
-
-      try {
-        m_search.input.clear_error();
-        m_search.submitted_query = std::string(m_search.input.value());
-        m_search.active_id = m_searcher->request_search(m_search.submitted_query);
-      } catch (const std::exception& e) {
-        m_searcher->cancel_search();
-        m_search.active_id.reset();
-        m_search.submitted_query.clear();
-
-        m_search.input.set_error("SEARCH FAILED: ");
-        PLOG_ERROR << "Could not submit search: " << e.what();
-        return true;
-      }
-
-      PLOG_INFO << "Submitted search: " << m_search.submitted_query;
-      return true;
-  }
-
-  return false;
-}
-
 bool Viewer::handle_help_input(const InputEvent& event) {
   if (m_ui_mode != viewer::UiMode::Help) {
     PLOG_ERROR << "handle_help_input called when ui_mode is not Help";
@@ -476,7 +379,7 @@ bool Viewer::handle_help_input(const InputEvent& event) {
     return true;
   }
 
-  if (event.key == key_escape && !TUI::is_window_too_small(m_term.get_terminal_size())) {
+  if (event.key == key_escape) {
     transition_to(viewer::UiMode::Browse);
     return true;
   }
@@ -492,14 +395,6 @@ bool Viewer::handle_browse_input(const InputEvent& event) {
 
   auto [key, char_value] = event;
   if (key == key_none) {
-    return false;
-  }
-
-  if (TUI::is_window_too_small(m_term.get_terminal_size())) {
-    if (key == key_char && char_value == 'q') {  // quit
-      m_running = false;
-      return m_running;
-    }
     return false;
   }
 
@@ -595,10 +490,7 @@ void Viewer::transition_to(viewer::UiMode next) {
       std::print("{}", kitty::clear_dim_layer());
       break;
     case viewer::UiMode::Search:
-      if (m_search.active_id) {
-        m_searcher->cancel_search();
-      }
-      m_search.reset();
+      m_search.leave();
       break;
   }
 
@@ -612,7 +504,7 @@ void Viewer::transition_to(viewer::UiMode next) {
       m_go_to_page.reset();
       break;
     case viewer::UiMode::Search:
-      m_search.reset();
+      m_search.enter();
       break;
   }
 }
@@ -622,16 +514,23 @@ void Viewer::draw_for_current_mode() {
   const auto ts = m_term.get_terminal_size();
   const bool window_too_small = TUI::is_window_too_small(ts);
 
+  if (window_too_small) {
+    std::print("{}", TUI::guard_message(ts));
+    terminal::hide_cursor();
+    std::fflush(stdout);
+    return;
+  }
+
+  bool show_cursor = policy.show_input_cursor;
+
   switch (m_ui_mode) {
     case viewer::UiMode::Browse:
       draw_latest_frame(true, policy.show_bottom_status_bar);
       break;
     case viewer::UiMode::GoToPage:
       draw_latest_frame(true, policy.show_bottom_status_bar);
-      if (!window_too_small) {
-        std::print("{}", m_go_to_page.input.render_sequence(ts));
-        std::fflush(stdout);
-      }
+      std::print("{}", m_go_to_page.input.render_sequence(ts));
+      std::fflush(stdout);
       break;
     case viewer::UiMode::Help: {
       std::string sequence;
@@ -645,19 +544,14 @@ void Viewer::draw_for_current_mode() {
     }
     case viewer::UiMode::Search:
       draw_latest_frame(true, policy.show_bottom_status_bar);
-      if (!window_too_small) {
-        if (m_search.active_id) {
-          std::print("{}", TUI::search_status_bar(ts, m_search.submitted_query));
-        } else {
-          std::print("{}", m_search.input.render_sequence(ts));
-        }
-        std::fflush(stdout);
-      }
+      const auto search_presentation = m_search.presentation(ts);
+      std::print("{}", search_presentation.bottom_bar_sequence);
+      std::fflush(stdout);
+      show_cursor &= search_presentation.show_cursor;
       break;
   }
 
-  const bool searching = m_ui_mode == viewer::UiMode::Search && m_search.active_id.has_value();
-  if (policy.show_input_cursor && !window_too_small && !searching) {
+  if (show_cursor) {
     terminal::show_cursor();
   } else {
     terminal::hide_cursor();
@@ -666,6 +560,14 @@ void Viewer::draw_for_current_mode() {
 
 bool Viewer::process_keypress() {
   const auto event = m_term.read_input(INPUT_POLL_RATE_MS);  // 60fps
+
+  if (TUI::is_window_too_small(m_term.get_terminal_size())) {
+    if (event.key == key_char && event.char_value == 'q') {
+      m_running = false;
+    }
+    return false;
+  }
+
   switch (m_ui_mode) {
     case viewer::UiMode::Browse:
       return handle_browse_input(event);
@@ -674,7 +576,12 @@ bool Viewer::process_keypress() {
     case viewer::UiMode::GoToPage:
       return handle_go_to_page_input(event);
     case viewer::UiMode::Search:
-      return handle_search_input(event);
+      auto [_, redraw, close_search] = m_search.handle_input(event);
+      if (close_search) {
+        transition_to(viewer::UiMode::Browse);
+        return true;
+      }
+      return redraw;
   }
   return false;
 }

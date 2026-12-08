@@ -1,0 +1,82 @@
+#pragma once
+#include "keys.h"
+#include "search/search_engine.h"
+#include "terminal/inputbar.h"
+#include "terminal/terminal.h"
+
+/**
+ * @brief Manages search input, submission, completion, and presentation.
+ * @note Call on the viewer thread. The supplied engine must outlive this controller.
+ * The caller applies mode transitions and writes presentation output.
+ */
+class SearchController {
+ public:
+  explicit SearchController(SearchEngine& engine);
+
+  /**
+   * @brief Requests cancellation of active searches and starts a fresh input session.
+   */
+  void enter();
+
+  /**
+   * @brief Requests cancellation and clears session state without waiting for completion.
+   */
+  void leave();
+
+  struct SearchInputResponse {
+    bool consumed = false;      ///< Prevent further handling of this input event.
+    bool redraw = false;        ///< Presentation changed and should be redrawn.
+    bool close_search = false;  ///< Caller should leave search mode and call leave().
+  };
+
+  struct SearchPresentation {
+    std::string bottom_bar_sequence;  ///< Terminal sequence for the bottom row.
+    bool show_cursor = false;         ///< Whether the input cursor should be visible.
+  };
+
+  /**
+   * @brief Processes editing and submission; requests closure on Escape.
+   * Editing is disabled while a request is active.
+   * Does not change the viewer's mode or write terminal output.
+   */
+  SearchInputResponse handle_input(const InputEvent& event);
+
+  /**
+   * @brief Polls without waiting and applies a completion for the active request.
+   * @return True when a matching completion updates state; false otherwise.
+   * Stale completions are consumed and ignored.
+   */
+  bool update();
+
+  /**
+   * @brief Returns sequence to render ui based on internal search state.
+   * @return SearchPresentation containing bottom bar sequence and whether to show cursor.
+   */
+  SearchPresentation presentation(const TermSize& ts);
+
+ private:
+  /// Helper for input handling in Editing phase
+  SearchInputResponse handle_input_editing(const InputEvent& event);
+  /// Helper for input handling in Searching phase
+  SearchInputResponse handle_input_searching(const InputEvent& event);
+  /// Helper for input handling in Results phase
+  SearchInputResponse handle_input_results(const InputEvent& event);
+
+  struct CompletedSearch {
+    std::string query;
+    std::vector<int> matching_pages;
+  };
+
+  SearchEngine& m_engine;  ///< Borrowed engine; search requests are managed here
+  TUI::InputBar m_input{"SEARCH: "};
+  std::optional<SearchEngine::RequestId> m_active_id;
+  std::optional<CompletedSearch> m_completed;
+  std::string m_submitted_query;
+
+  enum class SearchPhase {
+    Editing,
+    Searching,
+    Results,
+  };
+  SearchPhase m_phase = SearchPhase::Editing;
+};
