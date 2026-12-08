@@ -123,6 +123,7 @@ SearchController::SearchInputResponse SearchController::handle_input_results(
       PLOG_INFO << "scroll right";
       break;
     default:
+      break;
   }
 
   // Page changes may require updating the SearchInputResponse to tell viewer to change pages
