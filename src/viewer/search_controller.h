@@ -5,43 +5,46 @@
 #include "terminal/terminal.h"
 
 /**
- * @brief Handles SearchUI state management logic
+ * @brief Manages search input, submission, completion, and presentation.
+ * @note Call on the viewer thread. The supplied engine must outlive this controller.
+ * The caller applies mode transitions and writes presentation output.
  */
 class SearchController {
  public:
   explicit SearchController(SearchEngine& engine);
 
   /**
-   * @brief Enters into fresh search state
+   * @brief Requests cancellation of active searches and starts a fresh input session.
    */
   void enter();
 
   /**
-   * @brief Cancels any existing searches and reset internal state to default
+   * @brief Requests cancellation and clears session state without waiting for completion.
    */
   void leave();
 
   struct SearchInputResponse {
-    bool consumed = false;  ///< Input consumed, search ongoing
-    bool redraw = false;    ///<
-    bool close_search = false;
+    bool consumed = false;      ///< Prevent further handling of this input event.
+    bool redraw = false;        ///< Presentation changed and should be redrawn.
+    bool close_search = false;  ///< Caller should leave search mode and call leave().
   };
 
   struct SearchPresentation {
-    std::string bottom_bar_sequence;
-    bool show_cursor = false;
+    std::string bottom_bar_sequence;  ///< Terminal sequence for the bottom row.
+    bool show_cursor = false;         ///< Whether the input cursor should be visible.
   };
 
   /**
-   * @brief Handles an input event and return shared ui state for viewer to react to.
-   * @param event
-   * @return SearchInputResponse indicating search ui state
+   * @brief Processes editing and submission; requests closure on Escape.
+   * Editing is disabled while a request is active.
+   * Does not change the viewer's mode or write terminal output.
    */
   SearchInputResponse handle_input(const InputEvent& event);
 
   /**
-   * @breif Queries SearchEngine for search results, updating internal state
-   * @return true if new search result obtained else false
+   * @brief Polls without waiting and applies a completion for the active request.
+   * @return True when a matching completion updates state; false otherwise.
+   * Stale completions are consumed and ignored.
    */
   bool update();
 
@@ -53,10 +56,9 @@ class SearchController {
   SearchPresentation presentation(const TermSize& ts);
 
  private:
-  // TODO check if take reference or just hold unique_ptr to engine?
-  SearchEngine& m_engine;
+  SearchEngine& m_engine;  ///< Borrowed engine; search requests are managed here
   TUI::InputBar m_input{"SEARCH: "};
   std::optional<SearchEngine::RequestId> m_active_id;
-  // std::optional<SearchEngine::SearchCompletion> m_search_result; // TODO check if need?
+  // std::optional<SearchEngine::SearchCompletion> m_search_result; // TODO for search completion
   std::string m_submitted_query;
 };
