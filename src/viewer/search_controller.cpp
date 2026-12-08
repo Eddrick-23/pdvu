@@ -10,7 +10,7 @@ void SearchController::enter() {
   m_phase = SearchPhase::Editing;
   m_engine.cancel_search();
   m_active_id.reset();
-  m_search_result.reset();
+  m_completed.reset();
   m_input.reset();
   m_submitted_query.clear();
 }
@@ -18,26 +18,31 @@ void SearchController::enter() {
 void SearchController::leave() {
   m_engine.cancel_search();
   m_active_id.reset();
-  m_search_result.reset();
+  m_completed.reset();
   m_input.reset();
   m_submitted_query.clear();
 }
 
 SearchController::SearchInputResponse SearchController::handle_input(const InputEvent& event) {
+  switch (m_phase) {
+    case SearchPhase::Editing:
+      return handle_input_editing(event);
+    case SearchPhase::Searching:
+      return handle_input_searching(event);
+    case SearchPhase::Results:
+      return handle_input_results(event);
+  }
+  return {};
+}
+
+SearchController::SearchInputResponse SearchController::handle_input_editing(
+    const InputEvent& event) {
   if (event.key == key_escape) {
-    if (m_phase == SearchPhase::Editing && m_search_result.has_value()) {
+    if (m_completed.has_value()) {
       m_phase = SearchPhase::Results;
-      return SearchInputResponse{.close_search = false};
+      return SearchInputResponse{.redraw = true};
     }
     return SearchInputResponse{.close_search = true};
-  }
-
-  // TODO "/" allows transition from Results back to editing
-  // TODO <- and -> for page scrolling while in results mode
-  // TODO n/N in results mode to jump to next and previous matching pages
-
-  if (m_phase != SearchPhase::Editing) {
-    return SearchInputResponse{};
   }
 
   switch (m_input.handle(event)) {
@@ -71,12 +76,62 @@ SearchController::SearchInputResponse SearchController::handle_input(const Input
       m_phase = SearchPhase::Searching;
       return SearchInputResponse{.consumed = true, .redraw = true};
   }
+  return {};
+}
 
+SearchController::SearchInputResponse SearchController::handle_input_searching(
+    const InputEvent& event) {
+  if (event.key == key_escape) {
+    if (m_completed.has_value()) {
+      m_engine.cancel_search();
+      m_active_id.reset();
+      m_phase = SearchPhase::Results;
+      return SearchInputResponse{.redraw = true};
+    }
+    return SearchInputResponse{.close_search = true};
+  }
+  return {};
+}
+
+SearchController::SearchInputResponse SearchController::handle_input_results(
+    const InputEvent& event) {
+  if (event.key == key_escape) {
+    return SearchInputResponse{.close_search = true};
+  }
+
+  switch (event.key) {
+    case key_char:
+      if (event.char_value == '/') {
+        m_phase = SearchPhase::Editing;
+        return SearchInputResponse{.redraw = true};
+      }
+      if (event.char_value == 'n') {
+        // TODO
+        PLOG_INFO << "jump to next matching page";
+      }
+      if (event.char_value == 'N') {
+        // TODO
+        PLOG_INFO << "jump to previous matching page";
+      }
+      break;
+    case key_left_arrow:
+      // TODO
+      PLOG_INFO << "scroll left";
+      break;
+    case key_right_arrow:
+      // TODO
+      PLOG_INFO << "scroll right";
+      break;
+    default:
+  }
+
+  // Page changes may require updating the SearchInputResponse to tell viewer to change pages
+  // or have the viewer provide callbacks
   return {};
 }
 
 bool SearchController::update() {
-  const auto result = m_engine.get_result();
+  auto result = m_engine.get_result();
   if (!result) {
     return false;
   }
@@ -89,9 +144,12 @@ bool SearchController::update() {
 
   switch (result->outcome) {
     case SearchEngine::SearchOutcome::Completed:
-      m_search_result = std::move(result);  // take ownership of new result
+      m_completed = CompletedSearch{
+          .query = m_submitted_query,
+          .matching_pages = std::move(result->matching_pages),
+      };
       m_phase = SearchPhase::Results;
-      PLOG_INFO << "Found " << m_search_result->matching_pages.size() << " matching pages";
+      PLOG_INFO << "Found " << m_completed->matching_pages.size() << " matching pages";
       break;
 
     case SearchEngine::SearchOutcome::Cancelled:
@@ -124,7 +182,7 @@ SearchController::SearchPresentation SearchController::presentation(const TermSi
     case SearchPhase::Results:
       return SearchPresentation{
           .bottom_bar_sequence = TUI::search_result_status_bar(
-              ts, m_submitted_query, m_search_result->matching_pages.size()),
+              ts, m_completed->query, m_completed->matching_pages.size()),
           .show_cursor = false,
       };
   }

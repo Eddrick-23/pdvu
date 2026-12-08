@@ -56,10 +56,22 @@ class SearchController {
   SearchPresentation presentation(const TermSize& ts);
 
  private:
+  /// Helper for input handling in Editing phase
+  SearchInputResponse handle_input_editing(const InputEvent& event);
+  /// Helper for input handling in Searching phase
+  SearchInputResponse handle_input_searching(const InputEvent& event);
+  /// Helper for input handling in Results phase
+  SearchInputResponse handle_input_results(const InputEvent& event);
+
+  struct CompletedSearch {
+    std::string query;
+    std::vector<int> matching_pages;
+  };
+
   SearchEngine& m_engine;  ///< Borrowed engine; search requests are managed here
   TUI::InputBar m_input{"SEARCH: "};
   std::optional<SearchEngine::RequestId> m_active_id;
-  std::optional<SearchEngine::SearchCompletion> m_search_result;
+  std::optional<CompletedSearch> m_completed;
   std::string m_submitted_query;
 
   enum class SearchPhase {
