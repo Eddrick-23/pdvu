@@ -10,7 +10,7 @@ set(CORE_SOURCES
     render/bounds.cpp
     render/PageRasterTransform.cpp
     render/render_engine.cpp
-    render/threadpool.cpp
+    utils/threadpool.cpp
     utils/tempfile.cpp
     utils/shm.cpp
     search/search_engine.cpp

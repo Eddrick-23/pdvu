@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "render/parser.h"
-#include "render/threadpool.h"
+#include "utils/threadpool.h"
 
 /**
  * @brief A simple single parser implementation for text searching in pdf pages.
