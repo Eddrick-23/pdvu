@@ -1,12 +1,14 @@
 #pragma once
 #include <cstddef>
+#include <memory>
+#include <string>
 
+#include "controller/gotopage_controller.h"
 #include "controller/search_controller.h"
 #include "pageview.h"
 #include "render/parser.h"
 #include "render/render_engine.h"
 #include "search/search_engine.h"
-#include "terminal/inputbar.h"
 #include "terminal/terminal.h"
 #include "ui_mode.h"
 #include "utils/resize_debouncer.h"
@@ -94,7 +96,6 @@ class Viewer {
   /**
    * @brief Draws the latest page frame with the requested status bars.
    *
-   * Displays the minimum-size guard instead when the terminal is too small.
    * While a newer compatible render is pending, draws the existing bitmap scaled
    * to the target geometry for immediate visual feedback. If the pending target
    * refers to another page or rotation, preserves the existing presentation until
@@ -126,19 +127,6 @@ class Viewer {
    * @return true when the viewport offset changed and Browse should be redrawn.
    */
   bool handle_page_pan(char key);
-
-  /**
-   * @brief Handles one input event while GoToPage is active.
-   *
-   * Updates m_go_to_page which holds a TUI::InputBar component.
-   * The component tracks buffer and cursor state.
-   * When the minimum-size guard is visible, only q is accepted and
-   * requests application shutdown.
-   *
-   * @param event Decoded terminal input event.
-   * @return true when the current mode should be redrawn immediately.
-   */
-  bool handle_go_to_page_input(const InputEvent& event);
 
   /**
    * @brief Handles one input event while Help is active.
@@ -173,7 +161,7 @@ class Viewer {
    * @brief Draws the complete presentation for the active UI mode.
    *
    * - Browse draws the page and both status bars.
-   * - GoToPage draws the page and top bar while reserving the bottom row for its
+   * - GoToPage and Search draws the page and top bar while reserving the bottom row for its
    * input component.
    * - Help clears and redraws its overlay using the current terminal dimensions.
    */
@@ -251,18 +239,13 @@ class Viewer {
         RenderResult{};  ///< Most recently accepted successful render available for display.
   };
 
-  struct GoToPageState {
-    TUI::InputBar input{"GO TO PAGE: "};
-    void reset() { input.reset(); }
-  };
-
   // current state
   viewer::UiMode m_ui_mode = viewer::UiMode::Browse;
   int m_current_page = 0;           ///< Desired zero-based page number
   int m_total_pages = 0;            ///< Number of pages in loaded document
   int m_rotation_degrees = 0;       ///< Desired clockwise rotation
   bool m_running = false;           ///< Controls main application loop
-  GoToPageState m_go_to_page = {};  ///< Track Go To Page Ui state
+  GoToPageController m_go_to_page;  ///< Track Go To Page Ui state
   SearchController m_search;        ///< Track Search Ui state
 
   // configuration

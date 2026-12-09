@@ -1,19 +1,19 @@
 #include "viewer.h"
 
-#include <algorithm>
-#include <charconv>
+#include <cctype>
 #include <chrono>
 #include <cstddef>
 #include <cstdio>
+#include <format>
 #include <optional>
 #include <print>
 #include <string_view>
+#include <utility>
 
 #include "frame_layout.h"
 #include "plog/Log.h"
 #include "render/parser.h"
 #include "search/search_engine.h"
-#include "terminal/input_event.h"
 #include "terminal/kitty.h"
 #include "terminal/terminal.h"
 #include "terminal/tui.h"
@@ -21,6 +21,7 @@
 #include "utils/profiling.h"
 #include "utils/ram_usage.h"
 #include "utils/resize_debouncer.h"
+
 namespace {  // utility functions and constants
 // UI and timing constants
 constexpr int RESIZE_DEBOUNCE_MS = 75;  // Milliseconds to wait after terminal resize
@@ -38,29 +39,6 @@ std::string top_status_bar_with_stats(const TermSize& ts, const RenderResult& la
 }
 std::string bottom_bar(const TermSize& ts, float current_zoom_level, int rotation) {
   return TUI::bottom_status_bar(ts, current_zoom_level, rotation);
-}
-
-std::optional<int> parse_page_index(std::string_view input, int total_pages) {
-  if (input.empty() || total_pages <= 0) {
-    return std::nullopt;
-  }
-  unsigned int page_number = 0;
-
-  const auto [ptr, error] = std::from_chars(input.data(), input.data() + input.size(), page_number);
-
-  if (error == std::errc::result_out_of_range) {  // clamp to last page of document
-    return total_pages - 1;
-  }
-
-  if (error != std::errc{} ||
-      ptr != input.data() + input.size()) {  // whole string must be a number
-    return std::nullopt;
-  }
-
-  const unsigned int bounded_page =
-      std::clamp(page_number, 1U, static_cast<unsigned int>(total_pages));
-
-  return static_cast<int>(bounded_page) - 1;
 }
 }  // namespace
 
@@ -329,45 +307,6 @@ bool Viewer::handle_page_pan(char key) {
   return viewport_changed;
 }
 
-bool Viewer::handle_go_to_page_input(const InputEvent& event) {
-  switch (m_go_to_page.input.handle(event)) {
-    case TUI::InputBar::Action::None:
-      return false;
-    case TUI::InputBar::Action::Changed:
-      m_go_to_page.input.clear_error();
-      return true;
-    case TUI::InputBar::Action::Cancelled:
-      transition_to(viewer::UiMode::Browse);
-      return true;
-    case TUI::InputBar::Action::Submitted:
-      if (m_go_to_page.input.value().empty()) {  // do nothing on empty inputs
-        transition_to(viewer::UiMode::Browse);
-        return true;
-      }
-
-      // non empty inputs, validate first
-      const auto page = parse_page_index(m_go_to_page.input.value(), m_total_pages);
-      if (!page) {             // invalid input, set error and re-prompt
-        m_go_to_page.reset();  // clear any existing inputs
-        m_go_to_page.input.set_error("INVALID PAGE: ");
-        return true;
-      }
-
-      // valid input check for page change and request new frame if needed
-      const bool page_changed = *page != m_current_page;
-      m_current_page = *page;
-      transition_to(viewer::UiMode::Browse);
-
-      if (page_changed) {
-        request_page_render(m_current_page);
-      }
-
-      return true;
-  }
-
-  return false;
-}
-
 bool Viewer::handle_help_input(const InputEvent& event) {
   if (m_ui_mode != viewer::UiMode::Help) {
     PLOG_ERROR << "handle_help_input called when ui_mode is not Help";
@@ -484,7 +423,7 @@ void Viewer::transition_to(viewer::UiMode next) {
     case viewer::UiMode::Browse:
       break;
     case viewer::UiMode::GoToPage:
-      m_go_to_page.reset();
+      m_go_to_page.leave();
       break;
     case viewer::UiMode::Help:
       std::print("{}", kitty::clear_dim_layer());
@@ -501,7 +440,7 @@ void Viewer::transition_to(viewer::UiMode next) {
     case viewer::UiMode::Help:
       break;
     case viewer::UiMode::GoToPage:
-      m_go_to_page.reset();
+      m_go_to_page.enter();
       break;
     case viewer::UiMode::Search:
       m_search.enter();
@@ -527,11 +466,14 @@ void Viewer::draw_for_current_mode() {
     case viewer::UiMode::Browse:
       draw_latest_frame(true, policy.show_bottom_status_bar);
       break;
-    case viewer::UiMode::GoToPage:
+    case viewer::UiMode::GoToPage: {
       draw_latest_frame(true, policy.show_bottom_status_bar);
-      std::print("{}", m_go_to_page.input.render_sequence(ts));
+      const auto go_to_page_presentation = m_go_to_page.presentation(ts);
+      std::print("{}", go_to_page_presentation.bottom_bar_sequence);
       std::fflush(stdout);
+      show_cursor &= go_to_page_presentation.show_cursor;
       break;
+    }
     case viewer::UiMode::Help: {
       std::string sequence;
       sequence += terminal::reset_screen_and_cursor_string();
@@ -542,13 +484,14 @@ void Viewer::draw_for_current_mode() {
       std::fflush(stdout);
       break;
     }
-    case viewer::UiMode::Search:
+    case viewer::UiMode::Search: {
       draw_latest_frame(true, policy.show_bottom_status_bar);
       const auto search_presentation = m_search.presentation(ts);
       std::print("{}", search_presentation.bottom_bar_sequence);
       std::fflush(stdout);
       show_cursor &= search_presentation.show_cursor;
       break;
+    }
   }
 
   if (show_cursor) {
@@ -573,8 +516,20 @@ bool Viewer::process_keypress() {
       return handle_browse_input(event);
     case viewer::UiMode::Help:
       return handle_help_input(event);
-    case viewer::UiMode::GoToPage:
-      return handle_go_to_page_input(event);
+    case viewer::UiMode::GoToPage: {
+      auto [_, redraw, close_go_to_page, target_page] =
+          m_go_to_page.handle_input(event, m_total_pages);
+      if (close_go_to_page) {
+        transition_to(viewer::UiMode::Browse);
+      }
+
+      if (target_page && *target_page != m_current_page) {
+        request_page_render(*target_page);
+        m_current_page = *target_page;
+      }
+
+      return redraw || close_go_to_page;
+    }
     case viewer::UiMode::Search:
       auto [_, redraw, close_search] = m_search.handle_input(event);
       if (close_search) {
