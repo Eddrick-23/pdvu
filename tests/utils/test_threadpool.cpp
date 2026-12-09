@@ -4,7 +4,7 @@
 #include <chrono>
 #include <future>
 
-#include "render/threadpool.h"
+#include "utils/threadpool.h"
 
 TEST(ThreadPoolTest, ThrowsOnZeroInput) { EXPECT_THROW(ThreadPool(0), std::invalid_argument); }
 

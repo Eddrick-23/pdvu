@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "render/parser.h"
-#include "render/threadpool.h"
+#include "utils/threadpool.h"
 
 SearchEngine::SearchEngine(const pdf::Parser& prototype_parser)
     : m_parser(prototype_parser.duplicate()) {}

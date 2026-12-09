@@ -10,10 +10,10 @@
 #include <string_view>
 
 #include "frame_layout.h"
-#include "keys.h"
 #include "plog/Log.h"
 #include "render/parser.h"
 #include "search/search_engine.h"
+#include "terminal/input_event.h"
 #include "terminal/kitty.h"
 #include "terminal/terminal.h"
 #include "terminal/tui.h"
