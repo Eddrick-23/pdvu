@@ -17,6 +17,6 @@ enum Key {
 };
 
 struct InputEvent {
-  Key key;          // enum value
-  char char_value = '\0';  // ascii value of key (valid for key_char only
+  Key key;                 // enum value
+  char char_value = '\0';  // ascii value of key (valid for key_char only)
 };
