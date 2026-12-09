@@ -2,8 +2,8 @@
 #include <string>
 #include <string_view>
 
+#include "input_event.h"
 #include "terminal.h"
-#include "viewer/keys.h"
 
 namespace TUI {
 /**

@@ -1,6 +1,6 @@
 #pragma once
-#include "keys.h"
 #include "search/search_engine.h"
+#include "terminal/input_event.h"
 #include "terminal/inputbar.h"
 #include "terminal/terminal.h"
 

@@ -5,7 +5,7 @@
 #include <string>
 #include <string_view>
 
-#include "viewer/keys.h"
+#include "input_event.h"
 
 /**
  * @brief Snapshot of the terminal's text and pixel dimensions.
