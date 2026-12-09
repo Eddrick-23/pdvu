@@ -14,9 +14,8 @@ set(CORE_SOURCES
     utils/tempfile.cpp
     utils/shm.cpp
     search/search_engine.cpp
-    search/search_engine.h
-    viewer/search_controller.h
-    viewer/search_controller.cpp
+    viewer/controller/search_controller.cpp
+    viewer/controller/gotopage_controller.cpp
 )
 
 # create core library

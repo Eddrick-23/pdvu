@@ -1,11 +1,11 @@
 #pragma once
 #include <cstddef>
 
+#include "controller/search_controller.h"
 #include "pageview.h"
 #include "render/parser.h"
 #include "render/render_engine.h"
 #include "search/search_engine.h"
-#include "search_controller.h"
 #include "terminal/inputbar.h"
 #include "terminal/terminal.h"
 #include "ui_mode.h"
