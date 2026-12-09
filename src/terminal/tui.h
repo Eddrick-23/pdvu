@@ -5,7 +5,7 @@
 #include <string_view>
 #include <unordered_map>
 
-#include "render/parser.h"
+#include "render/page_specs.h"
 #include "terminal.h"
 #include "utils/geometry.h"
 
