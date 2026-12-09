@@ -1,4 +1,6 @@
 #pragma once
+#include <memory>
+
 #include "search/search_engine.h"
 #include "terminal/input_event.h"
 #include "terminal/inputbar.h"
@@ -6,12 +8,12 @@
 
 /**
  * @brief Manages search input, submission, completion, and presentation.
- * @note Call on the viewer thread. The supplied engine must outlive this controller.
+ * @note Call on the viewer thread. Owns a SearchEngine instance.
  * The caller applies mode transitions and writes presentation output.
  */
 class SearchController {
  public:
-  explicit SearchController(SearchEngine& engine);
+  explicit SearchController(std::unique_ptr<SearchEngine> engine);
 
   /**
    * @brief Requests cancellation of active searches and starts a fresh input session.
@@ -67,7 +69,7 @@ class SearchController {
     std::vector<int> matching_pages;
   };
 
-  SearchEngine& m_engine;  ///< Borrowed engine; search requests are managed here
+  std::unique_ptr<SearchEngine> m_engine;  ///< Owned engine; search requests are managed here
   TUI::InputBar m_input{"SEARCH: "};
   std::optional<SearchEngine::RequestId> m_active_id;
   std::optional<CompletedSearch> m_completed;

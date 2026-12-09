@@ -8,7 +8,6 @@
 #include "pageview.h"
 #include "render/parser.h"
 #include "render/render_engine.h"
-#include "search/search_engine.h"
 #include "terminal/terminal.h"
 #include "ui_mode.h"
 #include "utils/resize_debouncer.h"
@@ -20,7 +19,7 @@ class Viewer {
    * support.
    */
   Viewer(std::unique_ptr<pdf::Parser> main_parser, std::unique_ptr<RenderEngine> render_engine,
-         std::unique_ptr<SearchEngine> search_engine, bool use_shm);
+         std::unique_ptr<SearchController> search, bool use_shm);
 
   /**
    * @brief Runs the application event and rendering loop.
@@ -199,8 +198,7 @@ class Viewer {
   Terminal m_term;                           // terminal data and raw mode
   std::unique_ptr<pdf::Parser> m_parser;     // parsing pdfs
   std::unique_ptr<RenderEngine> m_renderer;  // loading page frames
-  std::unique_ptr<SearchEngine> m_searcher;  // searching text
-  PageView m_page_view;                      // zoom and panning handling
+  PageView m_page_view;  // zoom and panning handling
 
   /**
    * Handles ui state transitions
@@ -241,12 +239,12 @@ class Viewer {
 
   // current state
   viewer::UiMode m_ui_mode = viewer::UiMode::Browse;
-  int m_current_page = 0;           ///< Desired zero-based page number
-  int m_total_pages = 0;            ///< Number of pages in loaded document
-  int m_rotation_degrees = 0;       ///< Desired clockwise rotation
-  bool m_running = false;           ///< Controls main application loop
-  GoToPageController m_go_to_page;  ///< Track Go To Page Ui state
-  SearchController m_search;        ///< Track Search Ui state
+  int m_current_page = 0;                      ///< Desired zero-based page number
+  int m_total_pages = 0;                       ///< Number of pages in loaded document
+  int m_rotation_degrees = 0;                  ///< Desired clockwise rotation
+  bool m_running = false;                      ///< Controls main application loop
+  GoToPageController m_go_to_page;             ///< Track Go To Page Ui state
+  std::unique_ptr<SearchController> m_search;  ///< Track Search Ui state
 
   // configuration
   bool m_shm_supported = false;  ///< Whether shared-memory transmission is enabled

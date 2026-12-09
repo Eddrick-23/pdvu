@@ -1,14 +1,17 @@
 #include "search_controller.h"
 
+#include <memory>
+
 #include "plog/Log.h"
 #include "search/search_engine.h"
 #include "terminal/tui.h"
 
-SearchController::SearchController(SearchEngine& engine) : m_engine(engine) {}
+SearchController::SearchController(std::unique_ptr<SearchEngine> engine)
+    : m_engine(std::move(engine)) {}
 
 void SearchController::enter() {
   m_phase = SearchPhase::Editing;
-  m_engine.cancel_search();
+  m_engine->cancel_search();
   m_active_id.reset();
   m_completed.reset();
   m_input.reset();
@@ -16,7 +19,7 @@ void SearchController::enter() {
 }
 
 void SearchController::leave() {
-  m_engine.cancel_search();
+  m_engine->cancel_search();
   m_active_id.reset();
   m_completed.reset();
   m_input.reset();
@@ -61,9 +64,9 @@ SearchController::SearchInputResponse SearchController::handle_input_editing(
       try {
         m_input.clear_error();
         m_submitted_query = std::string(m_input.value());
-        m_active_id = m_engine.request_search(m_submitted_query);
+        m_active_id = m_engine->request_search(m_submitted_query);
       } catch (const std::exception& e) {
-        m_engine.cancel_search();
+        m_engine->cancel_search();
         m_active_id.reset();
         m_submitted_query.clear();
 
@@ -83,7 +86,7 @@ SearchController::SearchInputResponse SearchController::handle_input_searching(
     const InputEvent& event) {
   if (event.key == key_escape) {
     if (m_completed.has_value()) {
-      m_engine.cancel_search();
+      m_engine->cancel_search();
       m_active_id.reset();
       m_phase = SearchPhase::Results;
       return SearchInputResponse{.redraw = true};
@@ -132,7 +135,7 @@ SearchController::SearchInputResponse SearchController::handle_input_results(
 }
 
 bool SearchController::update() {
-  auto result = m_engine.get_result();
+  auto result = m_engine->get_result();
   if (!result) {
     return false;
   }

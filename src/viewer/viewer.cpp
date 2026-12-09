@@ -13,7 +13,6 @@
 #include "frame_layout.h"
 #include "plog/Log.h"
 #include "render/parser.h"
-#include "search/search_engine.h"
 #include "terminal/kitty.h"
 #include "terminal/terminal.h"
 #include "terminal/tui.h"
@@ -44,11 +43,10 @@ std::string bottom_bar(const TermSize& ts, float current_zoom_level, int rotatio
 
 Viewer::Viewer(std::unique_ptr<pdf::Parser> main_parser,
                std::unique_ptr<RenderEngine> render_engine,
-               std::unique_ptr<SearchEngine> search_engine, bool use_shm)
+               std::unique_ptr<SearchController> search, bool use_shm)
     : m_parser(std::move(main_parser)),
       m_renderer(std::move(render_engine)),
-      m_searcher(std::move(search_engine)),
-      m_search(*m_searcher) {
+      m_search(std::move(search)) {
   ZoneScopedN("Viewer setup");
   m_total_pages = m_parser->num_pages();
   m_shm_supported = use_shm && Shm::is_shm_supported();
@@ -79,7 +77,7 @@ void Viewer::run() {
     }
 
     // TODO need to use this to draw highlights in the future
-    need_redraw |= m_ui_mode == viewer::UiMode::Search && m_search.update();
+    need_redraw |= m_ui_mode == viewer::UiMode::Search && m_search->update();
 
     if (fetch_latest_frame()) {
       const auto policy = viewer::presentation_for(m_ui_mode);
@@ -429,7 +427,7 @@ void Viewer::transition_to(viewer::UiMode next) {
       std::print("{}", kitty::clear_dim_layer());
       break;
     case viewer::UiMode::Search:
-      m_search.leave();
+      m_search->leave();
       break;
   }
 
@@ -443,7 +441,7 @@ void Viewer::transition_to(viewer::UiMode next) {
       m_go_to_page.enter();
       break;
     case viewer::UiMode::Search:
-      m_search.enter();
+      m_search->enter();
       break;
   }
 }
@@ -486,7 +484,7 @@ void Viewer::draw_for_current_mode() {
     }
     case viewer::UiMode::Search: {
       draw_latest_frame(true, policy.show_bottom_status_bar);
-      const auto search_presentation = m_search.presentation(ts);
+      const auto search_presentation = m_search->presentation(ts);
       std::print("{}", search_presentation.bottom_bar_sequence);
       std::fflush(stdout);
       show_cursor &= search_presentation.show_cursor;
@@ -531,7 +529,7 @@ bool Viewer::process_keypress() {
       return redraw || close_go_to_page;
     }
     case viewer::UiMode::Search:
-      auto [_, redraw, close_search] = m_search.handle_input(event);
+      auto [_, redraw, close_search] = m_search->handle_input(event);
       if (close_search) {
         transition_to(viewer::UiMode::Browse);
         return true;
