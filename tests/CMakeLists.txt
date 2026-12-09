@@ -28,6 +28,7 @@ add_executable(unit_tests
     viewer/test_pageview.cpp
     viewer/test_frame_layout.cpp
     search/test_search_engine.cpp
+    viewer/controller/test_gotopage_controller.cpp
     # Add new test files here
 )
 

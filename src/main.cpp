@@ -10,6 +10,7 @@
 #include "search/search_engine.h"
 #include "utils/logging.h"
 #include "utils/profiling.h"
+#include "viewer/controller/search_controller.h"
 #include "viewer/viewer.h"
 
 int main(int argc, char** argv) {
@@ -104,16 +105,18 @@ int main(int argc, char** argv) {
     render_engine = std::make_unique<RenderEngine>(*parser, n_threads, enable_cache);
   }
 
-  // 3) setup search engine
-  std::unique_ptr<SearchEngine> search_engine = nullptr;
+  // 3) setup search controller
+  std::unique_ptr<SearchController> search_controller = nullptr;
   {
-    ZoneScopedN("Search engine setup");
-    search_engine = std::make_unique<SearchEngine>(*parser);
+    ZoneScopedN("Search controller setup");
+    auto search_engine = std::make_unique<SearchEngine>(*parser);
+    search_controller = std::make_unique<SearchController>(std::move(search_engine));
   }
 
   // 4) Inject dependencies to viewer and run
   try {
-    Viewer viewer(std::move(parser), std::move(render_engine), std::move(search_engine), use_shm);
+    Viewer viewer(
+        std::move(parser), std::move(render_engine), std::move(search_controller), use_shm);
     PLOG_INFO << "Start up complete, starting loop";
     viewer.run();  // start main loop
     PLOG_INFO << "Shutdown session";
