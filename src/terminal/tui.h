@@ -2,6 +2,8 @@
 #include <cstddef>
 #include <functional>
 #include <string>
+#include <string_view>
+#include <unordered_map>
 
 #include "render/parser.h"
 #include "terminal.h"
@@ -80,7 +82,7 @@ std::string searching_status_bar(const TermSize& ts, std::string_view query);
 /// Background fills the row; text reserves the last column. Returns empty when
 /// the size guard is active.
 std::string search_result_status_bar(const TermSize& ts, std::string_view query,
-                                    std::size_t matching_pages);
+                                     std::size_t matching_pages);
 
 /// Renders the "terminal too small" message shown in place of normal UI
 /// whenever the terminal is below MIN_COLS x MIN_ROWS.
