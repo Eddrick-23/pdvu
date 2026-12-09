@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace viewer {
 FrameLayout calculate_frame_layout(geometry::PixelSize source, geometry::PixelSize target,
