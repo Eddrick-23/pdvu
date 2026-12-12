@@ -1,16 +1,20 @@
 #include "kitty.h"
 
 #include <format>
+#include <string>
 
 #include "kitty_internal.h"
+#include "utils/geometry.h"
 
 namespace kitty {
-static constexpr int32_t IMAGE_Z = INT32_MIN / 2 - 2;
 static constexpr int32_t DIM_LAYER_Z = INT32_MIN / 2 - 1;
+// static constexpr int32_t HIGHLIGHT_Z = INT32_MIN / 2 - 2;
+static constexpr int32_t IMAGE_Z = INT32_MIN / 2 - 3;
 
-std::string get_image_sequence(const std::string& filepath, int img_id, int img_width,
-                               int img_height, int x_offset_pixels, int y_offset_pixels,
-                               int crop_rect_width, int crop_rect_height,
+std::string get_image_sequence(const std::string& filepath, int img_id,
+                               const geometry::PixelSize& img_dimensions,
+                               const geometry::PixelSize& offsets,
+                               const geometry::PixelSize& crop_dimensions,
                                const std::string& transmission_medium, bool transmit,
                                int target_cols, int target_rows) {
   // z-index below INT32_MIN / 2 to render under background colours
@@ -22,21 +26,27 @@ std::string get_image_sequence(const std::string& filepath, int img_id, int img_
     sequence += std::format(
         "\x1b_Ga=t,q=2,i={},t={},f=24,s={},v={};{}"
         "\x1b\\",
-        img_id, transmission_medium == "shm" ? "s" : "f", img_width, img_height,
-        kitty::detail::base64_encode(filepath));
+        img_id,
+        transmission_medium == "shm" ? "s" : "f",
+        img_dimensions.width,
+        img_dimensions.height,
+        detail::base64_encode(filepath));
   }
   sequence += std::format(  // read and display
-      "\x1b_Ga=p,q=2,i={},p={},C=1,z={},x={},y={},w={},h={}{}{}\x1b\\", img_id, img_id, IMAGE_Z,
-      x_offset_pixels,   // offset right from top left
-      y_offset_pixels,   // offset down from top left
-      crop_rect_width,   // width of visible area -> rectangle width
-      crop_rect_height,  // height of visible area -> rectangle height
+      "\x1b_Ga=p,q=2,i={},p={},C=1,z={},x={},y={},w={},h={}{}{}\x1b\\",
+      img_id,
+      img_id,
+      IMAGE_Z,
+      offsets.width,           // offset right from top left
+      offsets.height,          // offset down from top left
+      crop_dimensions.width,   // width of visible area -> rectangle width
+      crop_dimensions.height,  // height of visible area -> rectangle height
       target_cols != 0 ? std::format(",c={}", target_cols) : "",
       target_rows != 0 ? std::format(",r={}", target_rows) : "");
   return sequence;
 }
 
-std::string delete_image_placement() {
+constexpr std::string_view delete_image_placement() noexcept {
   return "\x1b_Ga=d\x1b\\";  // delete all visible placements
 }
 
@@ -50,9 +60,18 @@ std::string get_dim_layer(int term_width, int term_height) {
       "\x1b_Ga=T,q=2,f=32,C=1,z={},s={},v={},c={},r={},x={},y={},w="
       "{},h={};{}\x1b\\",
       DIM_LAYER_Z,  // below written layer
-      3, 3, term_width, term_height, 1, 1, 1, 1, b64_block);
+      3,
+      3,
+      term_width,
+      term_height,
+      1,
+      1,
+      1,
+      1,
+      b64_block);
   return result;
 }
 
 std::string clear_dim_layer() { return std::format("\x1b_Ga=d,d=Z,z={}\x1b\\", DIM_LAYER_Z); }
+
 }  // namespace kitty

@@ -202,14 +202,33 @@ std::string Viewer::latest_frame_sequence(const FrameDisplayParams& params) {
   if (!frame_layout.source_matches_target) {
     pin_rows = frame_layout.placement_rows;
   }
+  // sequence += kitty::get_image_sequence(m_render.latest_frame.path_to_data,
+  //                                       KITTY_SLOT_ID,
+  //                                       existing_width,
+  //                                       existing_height,
+  //                                       frame_layout.source_crop_rect.x,
+  //                                       frame_layout.source_crop_rect.y,
+  //                                       frame_layout.source_crop_rect.width,
+  //                                       frame_layout.source_crop_rect.height,
+  //                                       m_shm_supported ? "shm" : "tempfile",
+  //                                       need_transmit,
+  //                                       pin_cols,
+  //                                       pin_rows);
+
   sequence += kitty::get_image_sequence(m_render.latest_frame.path_to_data,
                                         KITTY_SLOT_ID,
-                                        existing_width,
-                                        existing_height,
-                                        frame_layout.source_crop_rect.x,
-                                        frame_layout.source_crop_rect.y,
-                                        frame_layout.source_crop_rect.width,
-                                        frame_layout.source_crop_rect.height,
+                                        {
+                                            .width = existing_width,
+                                            .height = existing_height,
+                                        },
+                                        {
+                                            .width = frame_layout.source_crop_rect.x,
+                                            .height = frame_layout.source_crop_rect.y,
+                                        },
+                                        {
+                                            .width = frame_layout.source_crop_rect.width,
+                                            .height = frame_layout.source_crop_rect.height,
+                                        },
                                         m_shm_supported ? "shm" : "tempfile",
                                         need_transmit,
                                         pin_cols,
