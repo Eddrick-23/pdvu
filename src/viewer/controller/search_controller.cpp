@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "plog/Log.h"
+#include "render/parser.h"
 #include "search/search_engine.h"
 #include "terminal/tui.h"
 #include "utils/geometry.h"
@@ -43,6 +44,30 @@ SearchController::SearchInputResponse SearchController::handle_input(const Input
       return handle_input_results(event);
   }
   return {};
+}
+
+std::vector<geometry::PageQuad> SearchController::highlights_for_page(pdf::Parser& page_parser,
+                                                                      int page_num) const {
+  if (!m_completed) {
+    return {};
+  }
+
+  const auto& matching_pages = m_completed->matching_pages;
+  if (std::ranges::find(matching_pages, page_num) == matching_pages.end()) {
+    return {};
+  }
+
+  const auto hits = page_parser.search_page(page_num, m_completed->query);
+  if (!hits) {
+    return {};
+  }
+
+  std::vector<geometry::PageQuad> quads;
+  for (const auto& hit : *hits) {
+    quads.insert(quads.end(), hit.quads.begin(), hit.quads.end());
+  }
+
+  return quads;
 }
 
 SearchController::SearchInputResponse SearchController::handle_input_editing(
@@ -202,7 +227,7 @@ SearchController::SearchPresentation SearchController::presentation(const TermSi
 }
 
 Tempfile SearchController::create_highlight_layer(const geometry::PixelSize& dimensions,
-                                                  const std::vector<geometry::PageQuad>& bbox) {
+                                                  const std::vector<geometry::RasterQuad>& bbox) {
   using RGBA = std::array<uint8_t, 4>;
   static constexpr RGBA yellow{255, 255, 0, 100};
   // create an empty image buffer same size as target page
@@ -214,11 +239,28 @@ Tempfile SearchController::create_highlight_layer(const geometry::PixelSize& dim
   auto* data = static_cast<RGBA*>(overlay.data());
   const std::span canvas(data, pixel_count);
 
-  for (const auto& box : bbox) {
-    const int x0 = std::max(0, static_cast<int>(box.lower_left.x));
-    const int y0 = std::max(0, static_cast<int>(box.lower_left.y));
-    const int x1 = std::min(dimensions.width, static_cast<int>(box.upper_right.x));
-    const int y1 = std::min(dimensions.height, static_cast<int>(box.upper_right.y));
+  for (const auto& [upper_left, upper_right, lower_left, lower_right] : bbox) {
+    const auto [min_x, max_x] = std::minmax({
+        upper_left.x,
+        upper_right.x,
+        lower_left.x,
+        lower_right.x,
+    });
+    const auto [min_y, max_y] = std::minmax({
+        upper_left.y,
+        upper_right.y,
+        lower_left.y,
+        lower_right.y,
+    });
+
+    const int x0 = std::clamp(static_cast<int>(std::floor(min_x)), 0, dimensions.width);
+    const int y0 = std::clamp(static_cast<int>(std::floor(min_y)), 0, dimensions.height);
+    const int x1 = std::clamp(static_cast<int>(std::ceil(max_x)), 0, dimensions.width);
+    const int y1 = std::clamp(static_cast<int>(std::ceil(max_y)), 0, dimensions.height);
+
+    if (x0 >= x1 || y0 >= y1) {
+      continue;
+    }
 
     for (int row = y0; row < y1; ++row) {
       const std::size_t offset =

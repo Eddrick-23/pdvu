@@ -232,26 +232,42 @@ std::string Viewer::latest_frame_sequence(const FrameDisplayParams& params) {
       pin_rows);
 
   if (m_ui_mode == viewer::UiMode::Search) {  // just a test transmission for now
-    m_render.highlight_layer =
-        SearchController::create_highlight_layer({existing_width, existing_height},
-                                                 {
-                                                     {
-                                                         {200, 100},
-                                                         {300, 100},
-                                                         {0, 0},
-                                                         {0, 100},
-                                                     },
-                                                 });
-    if (m_render.highlight_layer) {
-      sequence += kitty::get_highlight_sqeuence(m_render.highlight_layer->path(),
-                                                HIGHLIGHT_SLOT_ID,
-                                                img_dimensions,
-                                                offsets,
-                                                crop_dimensions,
-                                                kitty::transmission::tempfile,
-                                                true,
-                                                pin_cols,
-                                                pin_rows);
+    const auto& frame = m_render.latest_frame;
+    const auto& specs = frame.rendered_page_specs;
+    const float base_width = specs.base_x1 - specs.base_x0;
+
+    const auto rotation = pdf::PageRasterTransform::quarter_turn_from_degrees(specs.rotation);
+
+    if (rotation) {
+      // Validate rotation before dereferencing.
+      const float render_zoom = specs.acc_width / base_width;
+      const pdf::PageRasterTransform transform(
+          render_zoom, *rotation, {.width = specs.width, .height = specs.height});
+
+      const auto page_quads = m_search->highlights_for_page(*m_parser, frame.page_num);
+
+      std::vector<geometry::RasterQuad> raster_quads;
+      raster_quads.reserve(page_quads.size());
+
+      for (const auto& quad : page_quads) {
+        raster_quads.push_back(transform.to_raster(quad));
+      }
+
+      m_render.highlight_layer = SearchController::create_highlight_layer(
+          {.width = existing_width, .height = existing_height}, raster_quads);
+      if (m_render.highlight_layer) {
+        sequence += kitty::get_highlight_sqeuence(m_render.highlight_layer->path(),
+                                                  HIGHLIGHT_SLOT_ID,
+                                                  img_dimensions,
+                                                  offsets,
+                                                  crop_dimensions,
+                                                  kitty::transmission::tempfile,
+                                                  true,
+                                                  pin_cols,
+                                                  pin_rows);
+      }
+    } else {
+      PLOG_ERROR << "Error in calculating correct rotation angle";
     }
   }
 

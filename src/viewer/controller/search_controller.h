@@ -47,6 +47,12 @@ class SearchController {
   SearchInputResponse handle_input(const InputEvent& event);
 
   /**
+   * @brief Borrows a parser to perform a synchronous parse for highlight boxes.
+   * @note Query string and page hits used is based on the latest stored SearchOutcome.
+   */
+  std::vector<geometry::PageQuad> highlights_for_page(pdf::Parser& page_parser, int page_num) const;
+
+  /**
    * @brief Polls without waiting and applies a completion for the active request.
    * @return True when a matching completion updates state; false otherwise.
    * Stale completions are consumed and ignored.
@@ -63,12 +69,12 @@ class SearchController {
    * @brief Create a highlight layer to be placed above the rendered image.
    * @param dimensions Highlight layer pixel dimensions. Should match actual image dimensions to
    * act as an overlay.
-   * @param bbox Bounding box coordinates.
+   * @param bbox Transformed bounding box coordinates.
    * @return A Tempfile buffer than can be used to transmit a layer to the terminal using the kitty
    * graphics protocol.
    */
   static Tempfile create_highlight_layer(const geometry::PixelSize& dimensions,
-                                         const std::vector<geometry::PageQuad>& bbox);
+                                         const std::vector<geometry::RasterQuad>& bbox);
 
  private:
   /// Helper for input handling in Editing phase
