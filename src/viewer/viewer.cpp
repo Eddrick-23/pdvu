@@ -12,6 +12,7 @@
 
 #include "frame_layout.h"
 #include "plog/Log.h"
+#include "render/highlight_layer.h"
 #include "render/parser.h"
 #include "terminal/kitty.h"
 #include "terminal/terminal.h"
@@ -253,7 +254,7 @@ std::string Viewer::latest_frame_sequence(const FrameDisplayParams& params) {
         raster_quads.push_back(transform.to_raster(quad));
       }
 
-      m_render.highlight_layer = SearchController::create_highlight_layer(
+      m_render.highlight_layer = pdf::render_highlight_layer(
           {.width = existing_width, .height = existing_height}, raster_quads);
       if (m_render.highlight_layer) {
         sequence += kitty::get_highlight_sqeuence(m_render.highlight_layer->path(),

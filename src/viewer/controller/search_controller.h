@@ -7,7 +7,6 @@
 #include "terminal/inputbar.h"
 #include "terminal/terminal.h"
 #include "utils/geometry.h"
-#include "utils/tempfile.h"
 
 /**
  * @brief Manages search input, submission, completion, and presentation.
@@ -64,17 +63,6 @@ class SearchController {
    * @return SearchPresentation containing bottom bar sequence and whether to show cursor.
    */
   SearchPresentation presentation(const TermSize& ts);
-
-  /**
-   * @brief Create a highlight layer to be placed above the rendered image.
-   * @param dimensions Highlight layer pixel dimensions. Should match actual image dimensions to
-   * act as an overlay.
-   * @param bbox Transformed bounding box coordinates.
-   * @return A Tempfile buffer than can be used to transmit a layer to the terminal using the kitty
-   * graphics protocol.
-   */
-  static Tempfile create_highlight_layer(const geometry::PixelSize& dimensions,
-                                         const std::vector<geometry::RasterQuad>& bbox);
 
  private:
   /// Helper for input handling in Editing phase
