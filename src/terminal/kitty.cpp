@@ -15,8 +15,8 @@ std::string get_image_sequence(const std::string& filepath, int img_id,
                                const geometry::PixelSize& img_dimensions,
                                const geometry::PixelSize& offsets,
                                const geometry::PixelSize& crop_dimensions,
-                               const std::string& transmission_medium, bool transmit,
-                               int target_cols, int target_rows) {
+                               transmission transmission_medium, bool transmit, int target_cols,
+                               int target_rows) {
   // z-index below INT32_MIN / 2 to render under background colours
   // This allows rendering text over the image for overlays
 
@@ -27,7 +27,7 @@ std::string get_image_sequence(const std::string& filepath, int img_id,
         "\x1b_Ga=t,q=2,i={},t={},f=24,s={},v={};{}"
         "\x1b\\",
         img_id,
-        transmission_medium == "shm" ? "s" : "f",
+        transmission_medium == transmission::shm ? "s" : "f",
         img_dimensions.width,
         img_dimensions.height,
         detail::base64_encode(filepath));

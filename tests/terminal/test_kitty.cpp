@@ -58,7 +58,7 @@ TEST(KittyProtocol, ImageSequence_StructureAndParameters_Transmit) {
                                           {.width = 600, .height = 800},
                                           {.width = 0, .height = 0},
                                           {.width = 0, .height = 0},
-                                          "shm",
+                                          transmission::shm,
                                           true);
 
   // Test escape characters
@@ -93,7 +93,7 @@ TEST(KittyProtocol, KittyProtocol_ImageSequence_StructureAndParameters_NoTransmi
                                           {.width = 600, .height = 800},
                                           {.width = 0, .height = 0},
                                           {.width = 0, .height = 0},
-                                          "shm",
+                                          transmission::shm,
                                           false);
 
   EXPECT_TRUE(result.contains("i=1"));     // id = 1
@@ -116,14 +116,14 @@ TEST(KittyProtocol, ImageSequence_TransmissionFormat) {
                                        {.width = 100, .height = 100},
                                        {.width = 0, .height = 0},
                                        {.width = 0, .height = 0},
-                                       "shm",
+                                       transmission::shm,
                                        true);
   auto result_tempfile = get_image_sequence("testfile",
                                             1,
                                             {.width = 100, .height = 100},
                                             {.width = 0, .height = 0},
                                             {.width = 0, .height = 0},
-                                            "tempfile",
+                                            transmission::tempfile,
                                             true);
 
   EXPECT_TRUE(result_shm.contains("t=s"));
@@ -136,7 +136,7 @@ TEST(KittyProtocol, ImageSequence_OptionalImageDimensions) {
                                    {.width = 100, .height = 100},
                                    {.width = 0, .height = 0},
                                    {.width = 0, .height = 0},
-                                   "shm",
+                                   transmission::shm,
                                    true,
                                    50,
                                    50);
@@ -157,7 +157,7 @@ TEST(KittyProtocol, PathEncoding) {
                                      {.width = 100, .height = 100},
                                      {.width = 0, .height = 0},
                                      {.width = 0, .height = 0},
-                                     "shm",
+                                     transmission::shm,
                                      true);
     EXPECT_TRUE(result.contains(expected));
   }
