@@ -46,10 +46,6 @@ std::string get_image_sequence(const std::string& filepath, int img_id,
   return sequence;
 }
 
-constexpr std::string_view delete_image_placement() noexcept {
-  return "\x1b_Ga=d\x1b\\";  // delete all visible placements
-}
-
 std::string get_dim_layer(int term_width, int term_height) {
   const std::string b64_block = detail::b64_black_pixel_3x3(100);
   // create a 3 x 3 block
