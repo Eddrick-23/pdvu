@@ -1,10 +1,17 @@
 #include "search_controller.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <memory>
+#include <ranges>
+#include <span>
+#include <vector>
 
 #include "plog/Log.h"
 #include "search/search_engine.h"
 #include "terminal/tui.h"
+#include "utils/geometry.h"
+#include "utils/tempfile.h"
 
 SearchController::SearchController(std::unique_ptr<SearchEngine> engine)
     : m_engine(std::move(engine)) {}
@@ -192,4 +199,35 @@ SearchController::SearchPresentation SearchController::presentation(const TermSi
   }
 
   return {};
+}
+
+Tempfile SearchController::create_highlight_layer(const geometry::PixelSize& dimensions,
+                                                  const std::vector<geometry::PageQuad>& bbox) {
+  using RGBA = std::array<uint8_t, 4>;
+  static constexpr RGBA yellow{255, 255, 0, 100};
+  // create an empty image buffer same size as target page
+  const auto pixel_count =
+      static_cast<std::size_t>(dimensions.width) * static_cast<std::size_t>(dimensions.height);
+
+  Tempfile overlay(pixel_count * sizeof(RGBA));
+
+  auto* data = static_cast<RGBA*>(overlay.data());
+  const std::span canvas(data, pixel_count);
+
+  for (const auto& box : bbox) {
+    const int x0 = std::max(0, static_cast<int>(box.lower_left.x));
+    const int y0 = std::max(0, static_cast<int>(box.lower_left.y));
+    const int x1 = std::min(dimensions.width, static_cast<int>(box.upper_right.x));
+    const int y1 = std::min(dimensions.height, static_cast<int>(box.upper_right.y));
+
+    for (int row = y0; row < y1; ++row) {
+      const std::size_t offset =
+          (static_cast<std::size_t>(row) * static_cast<std::size_t>(dimensions.width)) +
+          static_cast<std::size_t>(x0);
+      const auto count = static_cast<std::size_t>(x1 - x0);
+      std::ranges::fill(canvas.subspan(offset, count), yellow);
+    }
+  }
+
+  return overlay;
 }

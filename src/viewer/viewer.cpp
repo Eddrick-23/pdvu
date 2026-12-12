@@ -39,6 +39,9 @@ std::string top_status_bar_with_stats(const TermSize& ts, const RenderResult& la
 std::string bottom_bar(const TermSize& ts, float current_zoom_level, int rotation) {
   return TUI::bottom_status_bar(ts, current_zoom_level, rotation);
 }
+
+constexpr int KITTY_SLOT_ID = 1;
+constexpr int HIGHLIGHT_SLOT_ID = KITTY_SLOT_ID + 1;
 }  // namespace
 
 Viewer::Viewer(std::unique_ptr<pdf::Parser> main_parser,
@@ -150,9 +153,13 @@ bool Viewer::fetch_latest_frame() {
 }
 
 std::string Viewer::latest_frame_sequence(const FrameDisplayParams& params) {
-  constexpr int KITTY_SLOT_ID = 1;
   const auto [existing_width, existing_height] = params.existing;
   const auto [target_width, target_height] = params.target;
+
+  if (existing_width <= 0 || existing_height <= 0) {
+    return "";
+  }
+
   const TermSize ts = m_term.get_terminal_size();
   // prepare screen and cursor
   std::string sequence;
@@ -203,25 +210,50 @@ std::string Viewer::latest_frame_sequence(const FrameDisplayParams& params) {
     pin_rows = frame_layout.placement_rows;
   }
 
+  const geometry::PixelSize img_dimensions{.width = existing_width, .height = existing_height};
+  const geometry::PixelSize offsets{
+      .width = frame_layout.source_crop_rect.x,
+      .height = frame_layout.source_crop_rect.y,
+  };
+  const geometry::PixelSize crop_dimensions{
+      .width = frame_layout.source_crop_rect.width,
+      .height = frame_layout.source_crop_rect.height,
+  };
+
   sequence += kitty::get_image_sequence(
       m_render.latest_frame.path_to_data,
       KITTY_SLOT_ID,
-      {
-          .width = existing_width,
-          .height = existing_height,
-      },
-      {
-          .width = frame_layout.source_crop_rect.x,
-          .height = frame_layout.source_crop_rect.y,
-      },
-      {
-          .width = frame_layout.source_crop_rect.width,
-          .height = frame_layout.source_crop_rect.height,
-      },
+      img_dimensions,
+      offsets,
+      crop_dimensions,
       m_shm_supported ? kitty::transmission::shm : kitty::transmission::tempfile,
       need_transmit,
       pin_cols,
       pin_rows);
+
+  if (m_ui_mode == viewer::UiMode::Search) {  // just a test transmission for now
+    m_render.highlight_layer =
+        SearchController::create_highlight_layer({existing_width, existing_height},
+                                                 {
+                                                     {
+                                                         {200, 100},
+                                                         {300, 100},
+                                                         {0, 0},
+                                                         {0, 100},
+                                                     },
+                                                 });
+    if (m_render.highlight_layer) {
+      sequence += kitty::get_highlight_sqeuence(m_render.highlight_layer->path(),
+                                                HIGHLIGHT_SLOT_ID,
+                                                img_dimensions,
+                                                offsets,
+                                                crop_dimensions,
+                                                kitty::transmission::tempfile,
+                                                true,
+                                                pin_cols,
+                                                pin_rows);
+    }
+  }
 
   return sequence;
 }
@@ -435,6 +467,7 @@ void Viewer::transition_to(viewer::UiMode next) {
       std::print("{}", kitty::clear_dim_layer());
       break;
     case viewer::UiMode::Search:
+      std::print("{}", kitty::hide_image_placement(HIGHLIGHT_SLOT_ID));
       m_search->leave();
       break;
   }

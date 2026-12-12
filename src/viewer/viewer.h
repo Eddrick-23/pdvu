@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "controller/gotopage_controller.h"
@@ -198,7 +199,7 @@ class Viewer {
   Terminal m_term;                           // terminal data and raw mode
   std::unique_ptr<pdf::Parser> m_parser;     // parsing pdfs
   std::unique_ptr<RenderEngine> m_renderer;  // loading page frames
-  PageView m_page_view;  // zoom and panning handling
+  PageView m_page_view;                      // zoom and panning handling
 
   /**
    * Handles ui state transitions
@@ -235,6 +236,7 @@ class Viewer {
         0;  ///< Render generation most recently transmitted to terminal
     RenderResult latest_frame =
         RenderResult{};  ///< Most recently accepted successful render available for display.
+    std::optional<Tempfile> highlight_layer;
   };
 
   // current state

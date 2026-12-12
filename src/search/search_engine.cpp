@@ -92,6 +92,8 @@ std::optional<std::vector<int>> SearchEngine::search_document(std::string_view q
     if (stop.stop_requested()) {
       return std::nullopt;
     }
+
+    // TODO may want to optimise parser to expose a lighter check_page -> bool api
     auto result = m_parser->search_page(page_num, query);
     if (result && !result->empty()) {
       page_hits.push_back(page_num);

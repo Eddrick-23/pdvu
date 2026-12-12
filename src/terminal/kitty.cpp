@@ -8,7 +8,7 @@
 
 namespace kitty {
 static constexpr int32_t DIM_LAYER_Z = INT32_MIN / 2 - 1;
-// static constexpr int32_t HIGHLIGHT_Z = INT32_MIN / 2 - 2;
+static constexpr int32_t HIGHLIGHT_Z = INT32_MIN / 2 - 2;
 static constexpr int32_t IMAGE_Z = INT32_MIN / 2 - 3;
 
 std::string get_image_sequence(const std::string& filepath, int img_id,
@@ -19,31 +19,36 @@ std::string get_image_sequence(const std::string& filepath, int img_id,
                                int target_rows) {
   // z-index below INT32_MIN / 2 to render under background colours
   // This allows rendering text over the image for overlays
+  return detail::build_kitty_sequence(filepath,
+                                      img_id,
+                                      img_dimensions,
+                                      offsets,
+                                      crop_dimensions,
+                                      transmission_medium == transmission::shm ? "s" : "f",
+                                      transmit,
+                                      target_cols,
+                                      target_rows,
+                                      24,
+                                      IMAGE_Z);
+}
 
-  std::string sequence;
-  if (transmit) {
-    // save the full image first
-    sequence += std::format(
-        "\x1b_Ga=t,q=2,i={},t={},f=24,s={},v={};{}"
-        "\x1b\\",
-        img_id,
-        transmission_medium == transmission::shm ? "s" : "f",
-        img_dimensions.width,
-        img_dimensions.height,
-        detail::base64_encode(filepath));
-  }
-  sequence += std::format(  // read and display
-      "\x1b_Ga=p,q=2,i={},p={},C=1,z={},x={},y={},w={},h={}{}{}\x1b\\",
-      img_id,
-      img_id,
-      IMAGE_Z,
-      offsets.width,           // offset right from top left
-      offsets.height,          // offset down from top left
-      crop_dimensions.width,   // width of visible area -> rectangle width
-      crop_dimensions.height,  // height of visible area -> rectangle height
-      target_cols != 0 ? std::format(",c={}", target_cols) : "",
-      target_rows != 0 ? std::format(",r={}", target_rows) : "");
-  return sequence;
+std::string get_highlight_sqeuence(const std::string& filepath, int img_id,
+                                   const geometry::PixelSize& img_dimensions,
+                                   const geometry::PixelSize& offsets,
+                                   const geometry::PixelSize& crop_dimensions,
+                                   transmission transmission_medium, bool transmit, int target_cols,
+                                   int target_rows) {
+  return detail::build_kitty_sequence(filepath,
+                                      img_id,
+                                      img_dimensions,
+                                      offsets,
+                                      crop_dimensions,
+                                      transmission_medium == transmission::shm ? "s" : "f",
+                                      transmit,
+                                      target_cols,
+                                      target_rows,
+                                      32,
+                                      HIGHLIGHT_Z);
 }
 
 std::string get_dim_layer(int term_width, int term_height) {
