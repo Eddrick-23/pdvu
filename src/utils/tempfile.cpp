@@ -4,6 +4,7 @@
 
 #include <cstring>
 #include <iostream>
+#include <map>
 #include <string>
 #include <string_view>
 
@@ -86,6 +87,10 @@ Tempfile::Tempfile(Tempfile&& other) noexcept {
 
 Tempfile& Tempfile::operator=(Tempfile&& other) noexcept {
   if (this != &other) {
+    // Release resources currently owned first
+    if (mapped_ptr != MAP_FAILED) {
+      munmap(mapped_ptr, file_size);
+    }
     close_file();  // close and unlink current file
 
     fp = std::move(other.fp);
