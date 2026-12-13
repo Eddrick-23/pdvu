@@ -111,14 +111,10 @@ bool Viewer::handle_resize(ResizeDebouncer& debouncer) {
   return false;
 }
 
-Viewer::Dimensions Viewer::available_window() {
-  const TermSize ts = m_term.get_terminal_size();
-  const int available_height_pixels = (ts.rows - 2) * ts.cell_pixel_height;
-  const int available_width_pixels = ts.columns * ts.cell_pixel_width;
-
+Viewer::Dimensions Viewer::available_window(const TermSize& ts) const {
   return Dimensions{
-      .width = available_width_pixels,
-      .height = available_height_pixels,
+      .width = ts.columns * ts.cell_pixel_width,
+      .height = (ts.rows - 2) * ts.cell_pixel_height,
   };
 }
 
@@ -155,17 +151,26 @@ bool Viewer::fetch_latest_frame() {
 
 std::string Viewer::latest_frame_sequence(const FrameDisplayParams& params) {
   const auto [existing_width, existing_height] = params.existing;
-  const auto [target_width, target_height] = params.target;
-
   if (existing_width <= 0 || existing_height <= 0) {
     return "";
   }
 
-  const TermSize ts = m_term.get_terminal_size();
-  // prepare screen and cursor
   std::string sequence;
+  // prepare screen and cursor
   sequence += terminal::reset_screen_and_cursor_string();
-  sequence += terminal::move_cursor(2, 1);
+
+  const auto frame_layout = calculate_display_layout(params);
+
+  sequence += page_image_sequence(params, frame_layout);
+  sequence += highlight_sequence(params, frame_layout);
+
+  return sequence;
+}
+
+viewer::FrameLayout Viewer::calculate_display_layout(const FrameDisplayParams& params) {
+  const auto ts = m_term.get_terminal_size();
+  const auto [existing_width, existing_height] = params.existing;
+  const auto [target_width, target_height] = params.target;
 
   // 2 rows taken by top and bottom bar
   // start drawing from row 2 due to row 1 being taken by top bar.
@@ -175,7 +180,7 @@ std::string Viewer::latest_frame_sequence(const FrameDisplayParams& params) {
       .start_row = 2,
       .start_col = 1,
   };
-  const auto [width, height] = available_window();
+  const auto [width, height] = available_window(ts);
   const auto target_crop_window = m_page_view.calculate_crop_window(target_width,
                                                                     target_height,
                                                                     {
@@ -194,82 +199,99 @@ std::string Viewer::latest_frame_sequence(const FrameDisplayParams& params) {
       target_crop_window,
       ts,
       area);
+  return frame_layout;
+}
+
+std::string Viewer::page_image_sequence(const FrameDisplayParams& params,
+                                        const viewer::FrameLayout& layout) {
+  const auto [existing_width, existing_height] = params.existing;
+
+  if (existing_width <= 0 || existing_height <= 0) {
+    return "";
+  }
+
+  std::string sequence;
 
   const bool need_transmit = m_render.last_transmitted_req_id != m_render.latest_frame.req_id;
-  if (need_transmit) {
-    m_render.last_transmitted_req_id = m_render.latest_frame.req_id;
-  }
-  // generate sequence to display image
-  sequence +=
-      terminal::move_cursor(frame_layout.placement_origin.row, frame_layout.placement_origin.col);
+
+  sequence += terminal::move_cursor(layout.placement_origin.row, layout.placement_origin.col);
 
   // Pin only one axis so Kitty preserves the crop's aspect ratio.
   // Native frames remain unpinned to avoid resampling.
-  int pin_cols = 0;  // no vertical bars so no need to pin
-  int pin_rows = 0;  // pin due to top/bottom bars
-  if (!frame_layout.source_matches_target) {
-    pin_rows = frame_layout.placement_rows;
-  }
-
-  const geometry::PixelSize img_dimensions{.width = existing_width, .height = existing_height};
-  const geometry::PixelSize offsets{
-      .width = frame_layout.source_crop_rect.x,
-      .height = frame_layout.source_crop_rect.y,
-  };
-  const geometry::PixelSize crop_dimensions{
-      .width = frame_layout.source_crop_rect.width,
-      .height = frame_layout.source_crop_rect.height,
-  };
+  const int pin_cols = 0;
+  // Pin due to top and bottom bars
+  const int pin_rows = layout.source_matches_target ? 0 : layout.placement_rows;
 
   sequence += kitty::get_image_sequence(
       m_render.latest_frame.path_to_data,
       KITTY_SLOT_ID,
-      img_dimensions,
-      offsets,
-      crop_dimensions,
+      {.width = existing_width, .height = existing_height},
+      {.width = layout.source_crop_rect.x, .height = layout.source_crop_rect.y},
+      {.width = layout.source_crop_rect.width, .height = layout.source_crop_rect.height},
       m_shm_supported ? kitty::transmission::shm : kitty::transmission::tempfile,
       need_transmit,
       pin_cols,
       pin_rows);
 
-  if (m_ui_mode == viewer::UiMode::Search) {  // just a test transmission for now
-    const auto& frame = m_render.latest_frame;
-    const auto& specs = frame.rendered_page_specs;
-    const float base_width = specs.base_x1 - specs.base_x0;
+  return sequence;
+}
 
-    const auto rotation = pdf::PageRasterTransform::quarter_turn_from_degrees(specs.rotation);
+std::string Viewer::highlight_sequence(const FrameDisplayParams& params,
+                                       const viewer::FrameLayout& layout) {
+  const auto [existing_width, existing_height] = params.existing;
 
-    if (rotation) {
-      // Validate rotation before dereferencing.
-      const float render_zoom = specs.acc_width / base_width;
-      const pdf::PageRasterTransform transform(
-          render_zoom, *rotation, {.width = specs.width, .height = specs.height});
+  if (m_ui_mode != viewer::UiMode::Search || existing_width <= 0 || existing_height <= 0) {
+    return "";
+  }
 
-      const auto page_quads = m_search->highlights_for_page(*m_parser, frame.page_num);
+  std::string sequence;
 
-      std::vector<geometry::RasterQuad> raster_quads;
-      raster_quads.reserve(page_quads.size());
+  // Pin only one axis so Kitty preserves the crop's aspect ratio.
+  // Native frames remain unpinned to avoid resampling.
+  const int pin_cols = 0;
+  // Pin due to top and bottom bars
+  const int pin_rows = layout.source_matches_target ? 0 : layout.placement_rows;
 
-      for (const auto& quad : page_quads) {
-        raster_quads.push_back(transform.to_raster(quad));
-      }
+  const auto& frame = m_render.latest_frame;
+  const auto& specs = frame.rendered_page_specs;
+  const float base_width = specs.base_x1 - specs.base_x0;
 
-      m_render.highlight_layer = pdf::render_highlight_layer(
-          {.width = existing_width, .height = existing_height}, raster_quads);
-      if (m_render.highlight_layer) {
-        sequence += kitty::get_highlight_sqeuence(m_render.highlight_layer->path(),
-                                                  HIGHLIGHT_SLOT_ID,
-                                                  img_dimensions,
-                                                  offsets,
-                                                  crop_dimensions,
-                                                  kitty::transmission::tempfile,
-                                                  true,
-                                                  pin_cols,
-                                                  pin_rows);
-      }
-    } else {
-      PLOG_ERROR << "Error in calculating correct rotation angle";
+  const auto rotation = pdf::PageRasterTransform::quarter_turn_from_degrees(specs.rotation);
+
+  if (base_width > 0 && rotation) {
+    const float render_zoom = specs.acc_width / base_width;
+    const pdf::PageRasterTransform transform(
+        render_zoom, *rotation, {.width = specs.width, .height = specs.height});
+
+    const auto page_quads = m_search->highlights_for_page(*m_parser, frame.page_num);
+
+    std::vector<geometry::RasterQuad> raster_quads;
+    raster_quads.reserve(page_quads.size());
+
+    for (const auto& quad : page_quads) {
+      raster_quads.push_back(transform.to_raster(quad));
     }
+
+    m_render.highlight_layer = pdf::render_highlight_layer(
+        {
+            .width = existing_width,
+            .height = existing_height,
+        },
+        raster_quads);
+
+    sequence += terminal::move_cursor(layout.placement_origin.row, layout.placement_origin.col);
+    sequence += kitty::get_highlight_sqeuence(
+        m_render.highlight_layer->path(),
+        HIGHLIGHT_SLOT_ID,
+        {.width = existing_width, .height = existing_height},
+        {.width = layout.source_crop_rect.x, .height = layout.source_crop_rect.y},
+        {.width = layout.source_crop_rect.width, .height = layout.source_crop_rect.height},
+        kitty::transmission::tempfile,
+        true,
+        pin_cols,
+        pin_rows);
+  } else {
+    PLOG_ERROR << "Invalid zoom or error in calculating correct rotation angle";
   }
 
   return sequence;
@@ -310,6 +332,10 @@ void Viewer::draw_latest_frame(bool with_top_bar, bool with_bottom_bar) {
   // flush and display
   std::print("{}", sequence);
   std::fflush(stdout);
+
+  if (source_specs.width > 0 && source_specs.height > 0) {
+    m_render.last_transmitted_req_id = m_render.latest_frame.req_id;
+  }
 }
 
 void Viewer::request_page_render(int page_num) {
