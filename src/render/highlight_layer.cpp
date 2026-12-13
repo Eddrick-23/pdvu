@@ -5,6 +5,7 @@
 #include <cmath>
 #include <span>
 #include <vector>
+#include <cstdint>
 
 #include "utils/geometry.h"
 #include "utils/tempfile.h"
