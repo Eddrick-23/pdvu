@@ -20,6 +20,7 @@ add_executable(unit_tests
     utils/test_resize_debouncer.cpp
     utils/test_threadpool.cpp
     render/test_bounds.cpp
+    render/test_highlight_layer.cpp
     render/test_parser.cpp
     render/test_parser_search.cpp
     render/test_PageSpecs.cpp
