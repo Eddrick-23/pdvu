@@ -51,7 +51,7 @@ TEST(KittyProtocolUtils, BlackPixel3x3Encoding) {
   }
 }
 
-TEST(KittyProtocol, ImageSequence_StructureAndParameters_Transmit) {
+TEST(KittyProtocol, ImageSequenceStructureAndParametersTransmit) {
   std::string result = get_image_sequence("testpath",
                                           1,
                                           {.width = 600, .height = 800},
@@ -86,7 +86,7 @@ TEST(KittyProtocol, ImageSequence_StructureAndParameters_Transmit) {
   EXPECT_TRUE(result.contains("h=0"));  // crop rect height
 }
 
-TEST(KittyProtocol, HighlightSequence_UsesRgba_And_PreservesPlacement) {
+TEST(KittyProtocol, HighlightSequenceUsesRgbaAndPreservesPlacement) {
   const auto result = get_highlight_sqeuence("highlightfile",
                                              2,
                                              {.width = 600, .height = 800},
@@ -115,7 +115,7 @@ TEST(KittyProtocol, HighlightSequence_UsesRgba_And_PreservesPlacement) {
   EXPECT_TRUE(result.contains("r=30"));
 }
 
-TEST(KittyProtocol, KittyProtocol_ImageSequence_StructureAndParameters_NoTransmit) {
+TEST(KittyProtocol, ImageSequenceStructureAndParametersNoTransmit) {
   std::string result = get_image_sequence("testpath",
                                           1,
                                           {.width = 600, .height = 800},
@@ -138,7 +138,7 @@ TEST(KittyProtocol, KittyProtocol_ImageSequence_StructureAndParameters_NoTransmi
   EXPECT_TRUE(result.contains("h=0"));     // crop rect height
 }
 
-TEST(KittyProtocol, ImageSequence_TransmissionFormat) {
+TEST(KittyProtocol, ImageSequenceTransmissionFormat) {
   auto result_shm = get_image_sequence("testfile",
                                        1,
                                        {.width = 100, .height = 100},
@@ -158,7 +158,7 @@ TEST(KittyProtocol, ImageSequence_TransmissionFormat) {
   EXPECT_TRUE(result_tempfile.contains("t=f"));
 }
 
-TEST(KittyProtocol, ImageSequence_OptionalImageDimensions) {
+TEST(KittyProtocol, ImageSequenceOptionalImageDimensions) {
   auto result = get_image_sequence("testfile",
                                    1,
                                    {.width = 100, .height = 100},
