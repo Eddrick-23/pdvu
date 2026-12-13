@@ -87,6 +87,35 @@ TEST(KittyProtocol, ImageSequence_StructureAndParameters_Transmit) {
   EXPECT_TRUE(result.contains("h=0"));  // crop rect height
 }
 
+TEST(KittyProtocol, HighlightSequence_UsesRgba_And_PreservesPlacement) {
+  const auto result = get_highlight_sqeuence("highlightfile",
+                                            2,
+                                            {.width = 600, .height = 800},
+                                            {.width = 12, .height = 34},
+                                            {.width = 200, .height = 300},
+                                            transmission::tempfile,
+                                            true,
+                                            40,
+                                            30);
+
+  EXPECT_TRUE(result.contains("a=t"));
+  EXPECT_TRUE(result.contains("t=f"));
+  EXPECT_TRUE(result.contains("f=32"));
+  EXPECT_TRUE(result.contains("s=600"));
+  EXPECT_TRUE(result.contains("v=800"));
+
+  EXPECT_TRUE(result.contains("a=p"));
+  EXPECT_TRUE(result.contains("i=2"));
+  EXPECT_TRUE(result.contains("p=2"));
+  EXPECT_TRUE(result.contains("C=1"));
+  EXPECT_TRUE(result.contains("x=12"));
+  EXPECT_TRUE(result.contains("y=34"));
+  EXPECT_TRUE(result.contains("w=200"));
+  EXPECT_TRUE(result.contains("h=300"));
+  EXPECT_TRUE(result.contains("c=40"));
+  EXPECT_TRUE(result.contains("r=30"));
+}
+
 TEST(KittyProtocol, KittyProtocol_ImageSequence_StructureAndParameters_NoTransmit) {
   std::string result = get_image_sequence("testpath",
                                           1,
