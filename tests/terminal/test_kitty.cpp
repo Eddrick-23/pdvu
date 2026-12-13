@@ -27,7 +27,6 @@ TEST(KittyProtocolUtils, Base64Encoding) {
 }
 
 // Test black pixel generation
-// TODO fix since we change to block
 TEST(KittyProtocolUtils, BlackPixel3x3Encoding) {
   auto concat_strings = [](const std::string& substr, int n) {
     std::string result;
@@ -89,14 +88,14 @@ TEST(KittyProtocol, ImageSequence_StructureAndParameters_Transmit) {
 
 TEST(KittyProtocol, HighlightSequence_UsesRgba_And_PreservesPlacement) {
   const auto result = get_highlight_sqeuence("highlightfile",
-                                            2,
-                                            {.width = 600, .height = 800},
-                                            {.width = 12, .height = 34},
-                                            {.width = 200, .height = 300},
-                                            transmission::tempfile,
-                                            true,
-                                            40,
-                                            30);
+                                             2,
+                                             {.width = 600, .height = 800},
+                                             {.width = 12, .height = 34},
+                                             {.width = 200, .height = 300},
+                                             transmission::tempfile,
+                                             true,
+                                             40,
+                                             30);
 
   EXPECT_TRUE(result.contains("a=t"));
   EXPECT_TRUE(result.contains("t=f"));
