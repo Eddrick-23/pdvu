@@ -1,10 +1,12 @@
 #pragma once
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "controller/gotopage_controller.h"
 #include "controller/search_controller.h"
+#include "frame_layout.h"
 #include "pageview.h"
 #include "render/parser.h"
 #include "render/render_engine.h"
@@ -93,6 +95,50 @@ class Viewer {
   std::string latest_frame_sequence(const FrameDisplayParams& params);
 
   /**
+   * @brief Calculates the shared crop and placement geometry for page layers.
+   *
+   * Uses the current terminal size and PageView offsets, reserving two status-bar
+   * rows. Maps the target crop into source-bitmap coordinates when the existing
+   * frame is scaled as a preview.
+   *
+   * @param params Displayed bitmap dimensions and desired target dimensions.
+   * @return Source and target crop rectangles, placement origin, and display size.
+   */
+  viewer::FrameLayout calculate_display_layout(const FrameDisplayParams& params);
+
+  /**
+   * @brief Builds the latest page image's transmission and placement sequence.
+   *
+   * Positions the cursor at the shared placement origin and includes an upload
+   * command when the frame's request ID differs from the last transmitted ID.
+   * Otherwise, reuses the stored image. Applies the source crop and preview sizing.
+   *
+   * @param params Displayed bitmap dimensions and desired target dimensions.
+   * @param layout Shared crop and placement geometry for the page and highlights.
+   * @return ANSI and Kitty commands, or an empty string for nonpositive source dimensions.
+   * @note The caller emits the sequence and updates the last transmitted request ID.
+   */
+  std::string page_image_sequence(const FrameDisplayParams& params,
+                                  const viewer::FrameLayout& layout);
+
+  /**
+   * @brief Builds the displayed page's highlight transmission and placement sequence.
+   *
+   * In Search mode, synchronously queries the completed search's page matches and
+   * transforms their quads using the displayed frame's scale and rotation.
+   * Rebuilds the RGBA tempfile in RenderState::highlight_layer, positions the cursor
+   * at the shared placement origin, and includes upload and placement commands
+   * using the page image's crop and preview sizing.
+   *
+   * @param params Displayed bitmap dimensions and desired target dimensions.
+   * @param layout Shared crop and placement geometry for the page and highlights.
+   * @return ANSI and Kitty commands, or an empty string outside Search mode, for nonpositive
+   * source dimensions, or when the frame's transform parameters are invalid.
+   */
+  std::string highlight_sequence(const FrameDisplayParams& params,
+                                 const viewer::FrameLayout& layout);
+
+  /**
    * @brief Draws the latest page frame with the requested status bars.
    *
    * While a newer compatible render is pending, draws the existing bitmap scaled
@@ -177,10 +223,13 @@ class Viewer {
   bool process_keypress();
 
   /**
-   * @brief Calculates the usable pixel dimensions of the terminal window, reserving two rows for
-   * the top and bottom status bars.
+   * @brief Calculates the content area's pixel dimensions from a terminal-size snapshot.
+   *
+   * @param ts Terminal cell counts and pixel dimensions per cell.
+   * @return Pixel width across all columns and pixel height after reserving two
+   * rows for the top and bottom status bars.
    */
-  [[nodiscard]] Dimensions available_window();
+  [[nodiscard]] Dimensions available_window(const TermSize& ts) const;
 
   /**
    * @brief Checks whether the displayed bitmap may be scaled as a preview of the target.
@@ -198,7 +247,7 @@ class Viewer {
   Terminal m_term;                           // terminal data and raw mode
   std::unique_ptr<pdf::Parser> m_parser;     // parsing pdfs
   std::unique_ptr<RenderEngine> m_renderer;  // loading page frames
-  PageView m_page_view;  // zoom and panning handling
+  PageView m_page_view;                      // zoom and panning handling
 
   /**
    * Handles ui state transitions
@@ -235,6 +284,7 @@ class Viewer {
         0;  ///< Render generation most recently transmitted to terminal
     RenderResult latest_frame =
         RenderResult{};  ///< Most recently accepted successful render available for display.
+    std::optional<Tempfile> highlight_layer;
   };
 
   // current state

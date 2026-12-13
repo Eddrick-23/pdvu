@@ -27,7 +27,6 @@ TEST(KittyProtocolUtils, Base64Encoding) {
 }
 
 // Test black pixel generation
-// TODO fix since we change to block
 TEST(KittyProtocolUtils, BlackPixel3x3Encoding) {
   auto concat_strings = [](const std::string& substr, int n) {
     std::string result;
@@ -40,8 +39,10 @@ TEST(KittyProtocolUtils, BlackPixel3x3Encoding) {
     int opacity;
     std::string expected;  // base64 of RGBA bytes [0,0,0,alpha]
   } test_cases[] = {
-      {0, concat_strings("AAAAAAAAAAAAAAAA", 3)},   {25, concat_strings("AAAAPwAAAD8AAAA/", 3)},
-      {50, concat_strings("AAAAfwAAAH8AAAB/", 3)},  {75, concat_strings("AAAAvwAAAL8AAAC/", 3)},
+      {0, concat_strings("AAAAAAAAAAAAAAAA", 3)},
+      {25, concat_strings("AAAAPwAAAD8AAAA/", 3)},
+      {50, concat_strings("AAAAfwAAAH8AAAB/", 3)},
+      {75, concat_strings("AAAAvwAAAL8AAAC/", 3)},
       {100, concat_strings("AAAA/wAAAP8AAAD/", 3)},
   };
 
@@ -50,8 +51,14 @@ TEST(KittyProtocolUtils, BlackPixel3x3Encoding) {
   }
 }
 
-TEST(KittyProtocol, ImageSequence_StructureAndParameters_Transmit) {
-  std::string result = get_image_sequence("testpath", 1, 600, 800, 0, 0, 0, 0, "shm", true);
+TEST(KittyProtocol, ImageSequenceStructureAndParametersTransmit) {
+  std::string result = get_image_sequence("testpath",
+                                          1,
+                                          {.width = 600, .height = 800},
+                                          {.width = 0, .height = 0},
+                                          {.width = 0, .height = 0},
+                                          transmission::shm,
+                                          true);
 
   // Test escape characters
   EXPECT_TRUE(result.starts_with("\x1b_G"));
@@ -79,8 +86,43 @@ TEST(KittyProtocol, ImageSequence_StructureAndParameters_Transmit) {
   EXPECT_TRUE(result.contains("h=0"));  // crop rect height
 }
 
-TEST(KittyProtocol, KittyProtocol_ImageSequence_StructureAndParameters_NoTransmit) {
-  std::string result = get_image_sequence("testpath", 1, 600, 800, 0, 0, 0, 0, "shm", false);
+TEST(KittyProtocol, HighlightSequenceUsesRgbaAndPreservesPlacement) {
+  const auto result = get_highlight_sqeuence("highlightfile",
+                                             2,
+                                             {.width = 600, .height = 800},
+                                             {.width = 12, .height = 34},
+                                             {.width = 200, .height = 300},
+                                             transmission::tempfile,
+                                             true,
+                                             40,
+                                             30);
+
+  EXPECT_TRUE(result.contains("a=t"));
+  EXPECT_TRUE(result.contains("t=f"));
+  EXPECT_TRUE(result.contains("f=32"));
+  EXPECT_TRUE(result.contains("s=600"));
+  EXPECT_TRUE(result.contains("v=800"));
+
+  EXPECT_TRUE(result.contains("a=p"));
+  EXPECT_TRUE(result.contains("i=2"));
+  EXPECT_TRUE(result.contains("p=2"));
+  EXPECT_TRUE(result.contains("C=1"));
+  EXPECT_TRUE(result.contains("x=12"));
+  EXPECT_TRUE(result.contains("y=34"));
+  EXPECT_TRUE(result.contains("w=200"));
+  EXPECT_TRUE(result.contains("h=300"));
+  EXPECT_TRUE(result.contains("c=40"));
+  EXPECT_TRUE(result.contains("r=30"));
+}
+
+TEST(KittyProtocol, ImageSequenceStructureAndParametersNoTransmit) {
+  std::string result = get_image_sequence("testpath",
+                                          1,
+                                          {.width = 600, .height = 800},
+                                          {.width = 0, .height = 0},
+                                          {.width = 0, .height = 0},
+                                          transmission::shm,
+                                          false);
 
   EXPECT_TRUE(result.contains("i=1"));     // id = 1
   EXPECT_TRUE(result.contains("a=p"));     // Action = Placement
@@ -96,16 +138,36 @@ TEST(KittyProtocol, KittyProtocol_ImageSequence_StructureAndParameters_NoTransmi
   EXPECT_TRUE(result.contains("h=0"));     // crop rect height
 }
 
-TEST(KittyProtocol, ImageSequence_TransmissionFormat) {
-  auto result_shm = get_image_sequence("testfile", 1, 100, 100, 0, 0, 0, 0, "shm", true);
-  auto result_tempfile = get_image_sequence("testfile", 1, 100, 100, 0, 0, 0, 0, "tempfile", true);
+TEST(KittyProtocol, ImageSequenceTransmissionFormat) {
+  auto result_shm = get_image_sequence("testfile",
+                                       1,
+                                       {.width = 100, .height = 100},
+                                       {.width = 0, .height = 0},
+                                       {.width = 0, .height = 0},
+                                       transmission::shm,
+                                       true);
+  auto result_tempfile = get_image_sequence("testfile",
+                                            1,
+                                            {.width = 100, .height = 100},
+                                            {.width = 0, .height = 0},
+                                            {.width = 0, .height = 0},
+                                            transmission::tempfile,
+                                            true);
 
   EXPECT_TRUE(result_shm.contains("t=s"));
   EXPECT_TRUE(result_tempfile.contains("t=f"));
 }
 
-TEST(KittyProtocol, ImageSequence_OptionalImageDimensions) {
-  auto result = get_image_sequence("testfile", 1, 100, 100, 0, 0, 0, 0, "shm", true, 50, 50);
+TEST(KittyProtocol, ImageSequenceOptionalImageDimensions) {
+  auto result = get_image_sequence("testfile",
+                                   1,
+                                   {.width = 100, .height = 100},
+                                   {.width = 0, .height = 0},
+                                   {.width = 0, .height = 0},
+                                   transmission::shm,
+                                   true,
+                                   50,
+                                   50);
   EXPECT_TRUE(result.contains("c=50"));
   EXPECT_TRUE(result.contains("r=50"));
 }
@@ -118,7 +180,13 @@ TEST(KittyProtocol, PathEncoding) {
                     {"/tmp/pdvu_28dn29", "L3RtcC9wZHZ1XzI4ZG4yOQ=="}};
 
   for (auto& [input, expected] : test_paths) {
-    auto result = get_image_sequence(input, 1, 100, 100, 0, 0, 0, 0, "shm", true);
+    auto result = get_image_sequence(input,
+                                     1,
+                                     {.width = 100, .height = 100},
+                                     {.width = 0, .height = 0},
+                                     {.width = 0, .height = 0},
+                                     transmission::shm,
+                                     true);
     EXPECT_TRUE(result.contains(expected));
   }
 }

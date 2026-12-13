@@ -1,10 +1,16 @@
 #include "search_controller.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <memory>
+#include <ranges>
+#include <vector>
 
 #include "plog/Log.h"
+#include "render/parser.h"
 #include "search/search_engine.h"
 #include "terminal/tui.h"
+#include "utils/geometry.h"
 
 SearchController::SearchController(std::unique_ptr<SearchEngine> engine)
     : m_engine(std::move(engine)) {}
@@ -36,6 +42,30 @@ SearchController::SearchInputResponse SearchController::handle_input(const Input
       return handle_input_results(event);
   }
   return {};
+}
+
+std::vector<geometry::PageQuad> SearchController::highlights_for_page(pdf::Parser& page_parser,
+                                                                      int page_num) const {
+  if (!m_completed) {
+    return {};
+  }
+
+  const auto& matching_pages = m_completed->matching_pages;
+  if (std::ranges::find(matching_pages, page_num) == matching_pages.end()) {
+    return {};
+  }
+
+  const auto hits = page_parser.search_page(page_num, m_completed->query);
+  if (!hits) {
+    return {};
+  }
+
+  std::vector<geometry::PageQuad> quads;
+  for (const auto& hit : *hits) {
+    quads.insert(quads.end(), hit.quads.begin(), hit.quads.end());
+  }
+
+  return quads;
 }
 
 SearchController::SearchInputResponse SearchController::handle_input_editing(

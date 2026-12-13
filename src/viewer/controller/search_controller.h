@@ -1,10 +1,12 @@
 #pragma once
 #include <memory>
+#include <vector>
 
 #include "search/search_engine.h"
 #include "terminal/input_event.h"
 #include "terminal/inputbar.h"
 #include "terminal/terminal.h"
+#include "utils/geometry.h"
 
 /**
  * @brief Manages search input, submission, completion, and presentation.
@@ -42,6 +44,12 @@ class SearchController {
    * Does not change the viewer's mode or write terminal output.
    */
   SearchInputResponse handle_input(const InputEvent& event);
+
+  /**
+   * @brief Borrows a parser to perform a synchronous parse for highlight boxes.
+   * @note Query string and page hits used is based on the latest stored SearchOutcome.
+   */
+  std::vector<geometry::PageQuad> highlights_for_page(pdf::Parser& page_parser, int page_num) const;
 
   /**
    * @brief Polls without waiting and applies a completion for the active request.
