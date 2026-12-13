@@ -87,7 +87,7 @@ SearchController::SearchInputResponse SearchController::handle_input_editing(
     case TUI::InputBar::Action::Cancelled:
       return SearchInputResponse{.redraw = true, .close_search = true};
     case TUI::InputBar::Action::Submitted:
-      if (m_input.value().empty()) {  // do nothing on empty inputs
+      if (m_input.value().empty()) {  // exit on empty inputs
         return SearchInputResponse{.redraw = true, .close_search = true};
       }
 
@@ -141,20 +141,22 @@ SearchController::SearchInputResponse SearchController::handle_input_results(
       if (event.char_value == 'n') {
         // TODO
         PLOG_INFO << "jump to next matching page";
+        return SearchInputResponse{.redraw = true, .navigation = Navigation::NextMatchingPage};
       }
       if (event.char_value == 'N') {
         // TODO
         PLOG_INFO << "jump to previous matching page";
+        return SearchInputResponse{.redraw = true, .navigation = Navigation::PreviousMatchingPage};
       }
       break;
     case key_left_arrow:
       // TODO
       PLOG_INFO << "scroll left";
-      break;
+      return SearchInputResponse{.redraw = true, .navigation = Navigation::PreviousPage};
     case key_right_arrow:
       // TODO
       PLOG_INFO << "scroll right";
-      break;
+      return SearchInputResponse{.redraw = true, .navigation = Navigation::NextPage};
     default:
       break;
   }

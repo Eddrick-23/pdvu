@@ -27,10 +27,19 @@ class SearchController {
    */
   void leave();
 
+  enum class Navigation {
+    None,
+    PreviousPage,
+    NextPage,
+    PreviousMatchingPage,
+    NextMatchingPage,
+  };
+
   struct SearchInputResponse {
     bool consumed = false;      ///< Prevent further handling of this input event.
     bool redraw = false;        ///< Presentation changed and should be redrawn.
     bool close_search = false;  ///< Caller should leave search mode and call leave().
+    Navigation navigation = Navigation::None;  ///< Caller to handle page navigation if any.
   };
 
   struct SearchPresentation {

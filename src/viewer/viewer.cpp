@@ -613,7 +613,28 @@ bool Viewer::process_keypress() {
       return redraw || close_go_to_page;
     }
     case viewer::UiMode::Search:
-      auto [_, redraw, close_search] = m_search->handle_input(event);
+      auto [_, redraw, close_search, navigation] = m_search->handle_input(event);
+      switch (navigation) {
+        case SearchController::Navigation::PreviousPage: {
+          const int prev_page = m_current_page;
+          m_current_page = std::max(0, m_current_page - 1);
+          if (prev_page != m_current_page) {
+            request_page_render(m_current_page);
+          }
+          break;
+        }
+        case SearchController::Navigation::NextPage: {
+          const int prev_page = m_current_page;
+          m_current_page = std::min(m_total_pages - 1, m_current_page + 1);
+          if (prev_page != m_current_page) {
+            request_page_render(m_current_page);
+          }
+          break;
+        }
+        default:
+          // TODO add for NextMatchingPage and PreviousMatchingPage
+          break;
+      }
       if (close_search) {
         transition_to(viewer::UiMode::Browse);
         return true;
