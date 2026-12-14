@@ -3,9 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <span>
 #include <vector>
-#include <cstdint>
 
 #include "utils/geometry.h"
 #include "utils/tempfile.h"

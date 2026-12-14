@@ -27,10 +27,19 @@ class SearchController {
    */
   void leave();
 
+  enum class Navigation {
+    None,
+    PreviousPage,
+    NextPage,
+    PreviousMatchingPage,
+    NextMatchingPage,
+  };
+
   struct SearchInputResponse {
     bool consumed = false;      ///< Prevent further handling of this input event.
     bool redraw = false;        ///< Presentation changed and should be redrawn.
     bool close_search = false;  ///< Caller should leave search mode and call leave().
+    Navigation navigation = Navigation::None;  ///< Caller to handle page navigation if any.
   };
 
   struct SearchPresentation {
@@ -50,6 +59,20 @@ class SearchController {
    * @note Query string and page hits used is based on the latest stored SearchOutcome.
    */
   std::vector<geometry::PageQuad> highlights_for_page(pdf::Parser& page_parser, int page_num) const;
+
+  /**
+   * @brief Based on existing search hits, searches the closest page hit after input page.
+   * @param page_num Current page
+   * @return Next page with a search hit, or input if next page could not be found.
+   */
+  int find_next_matching_page(int page_num);
+
+  /**
+   * @brief Based on existing search hits, searches the closest page hit before input page.
+   * @param page_num Current page
+   * @return Next page with a search hit, or input if next page could not be found.
+   */
+  int find_previous_matching_page(int page_num);
 
   /**
    * @brief Polls without waiting and applies a completion for the active request.
