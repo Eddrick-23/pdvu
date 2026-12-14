@@ -94,6 +94,220 @@ void Viewer::run() {
   }
 }
 
+bool Viewer::process_keypress() {
+  const auto event = m_term.read_input(INPUT_POLL_RATE_MS);  // 60fps
+
+  if (TUI::is_window_too_small(m_term.get_terminal_size())) {
+    if (event.key == key_char && event.char_value == 'q') {
+      m_running = false;
+    }
+    return false;
+  }
+
+  switch (m_ui_mode) {
+    case viewer::UiMode::Browse:
+      return handle_browse_input(event);
+    case viewer::UiMode::Help:
+      return handle_help_input(event);
+    case viewer::UiMode::GoToPage: {
+      auto [_, redraw, close_go_to_page, target_page] =
+          m_go_to_page.handle_input(event, m_total_pages);
+      if (close_go_to_page) {
+        transition_to(viewer::UiMode::Browse);
+      }
+      const bool page_changed = target_page ? navigate_to_page(*target_page) : false;
+      return redraw || close_go_to_page || page_changed;
+    }
+    case viewer::UiMode::Search:
+      auto [_, redraw, close_search, navigation] = m_search->handle_input(event);
+      bool page_changed = false;
+      switch (navigation) {
+        case SearchController::Navigation::PreviousPage: {
+          page_changed = navigate_to_page(m_current_page - 1);
+          break;
+        }
+        case SearchController::Navigation::NextPage: {
+          page_changed = navigate_to_page(m_current_page + 1);
+          break;
+        }
+        case SearchController::Navigation::PreviousMatchingPage: {
+          page_changed = navigate_to_page(m_search->find_previous_matching_page(m_current_page));
+          break;
+        }
+        case SearchController::Navigation::NextMatchingPage: {
+          page_changed = navigate_to_page(m_search->find_next_matching_page(m_current_page));
+          break;
+        }
+        default:
+          break;
+      }
+      if (close_search) {
+        transition_to(viewer::UiMode::Browse);
+      }
+      return redraw || page_changed || close_search;
+  }
+  return false;
+}
+
+bool Viewer::handle_browse_input(const InputEvent& event) {
+  static constexpr std::string_view pan_keys = "wWaAsSdD";
+  if (m_ui_mode != viewer::UiMode::Browse) {
+    PLOG_ERROR << "handle_browse_input being called when ui_mode is not browse";
+    return false;
+  }
+
+  auto [key, char_value] = event;
+  if (key == key_none) {
+    return false;
+  }
+
+  switch (key) {
+    case key_right_arrow:
+      return navigate_to_page(m_current_page + 1);
+    case key_left_arrow:
+      return navigate_to_page(m_current_page - 1);
+    case key_char:
+      if (char_value == 'q') {  // quit
+        m_running = false;
+        return false;
+      }
+      if (char_value == '?') {
+        transition_to(viewer::UiMode::Help);
+        return true;
+      }
+      if (char_value == 'g') {
+        transition_to(viewer::UiMode::GoToPage);
+        // redraw through main loop
+        return m_running;
+      }
+      if (char_value == '/') {
+        transition_to(viewer::UiMode::Search);
+        // redraw through main loop
+        return m_running;
+      }
+      if (char_value == 'z') {  // reset zoom and crop offsets
+        if (m_page_view.current_zoom() != 1.0) {
+          m_page_view.reset_offsets_to_default();
+          m_page_view.reset_zoom_to_default();
+          request_page_render(m_current_page);
+          return true;
+        }
+        return false;
+      }
+      if (char_value == '=' || char_value == '+') {  // zoom in
+        if (m_page_view.change_zoom_index(1)) {
+          request_page_render(m_current_page);
+          return true;
+        }
+        return false;
+      }
+      if (char_value == '-' || char_value == '_') {  // zoom out
+        if (m_page_view.change_zoom_index(-1)) {
+          request_page_render(m_current_page);
+          return true;
+        }
+        return false;
+      }
+      if (char_value == 'r') {
+        m_rotation_degrees = (m_rotation_degrees + 90) % 360;
+        request_page_render(m_current_page);
+        return false;
+      }
+      if (pan_keys.contains(char_value)) {  // handle panning
+        return handle_page_pan(char_value);
+      }
+      return false;  // any un-supported key return false;
+    default:         // do nothing for the rest
+      return false;
+  }
+}
+
+bool Viewer::handle_help_input(const InputEvent& event) {
+  if (m_ui_mode != viewer::UiMode::Help) {
+    PLOG_ERROR << "handle_help_input called when ui_mode is not Help";
+    return false;
+  }
+
+  if (event.key == key_char && event.char_value == 'q') {
+    m_running = false;
+    return true;
+  }
+
+  if (event.key == key_escape) {
+    transition_to(viewer::UiMode::Browse);
+    return true;
+  }
+  return false;
+}
+
+void Viewer::transition_to(viewer::UiMode next) {
+  if (m_ui_mode == next) {
+    return;
+  }
+
+  switch (m_ui_mode) {
+    case viewer::UiMode::Browse:
+      break;
+    case viewer::UiMode::GoToPage:
+      m_go_to_page.leave();
+      break;
+    case viewer::UiMode::Help:
+      std::print("{}", kitty::clear_dim_layer());
+      break;
+    case viewer::UiMode::Search:
+      std::print("{}", kitty::hide_image_placement(HIGHLIGHT_SLOT_ID));
+      m_search->leave();
+      break;
+  }
+
+  m_ui_mode = next;
+
+  switch (next) {
+    case viewer::UiMode::Browse:
+    case viewer::UiMode::Help:
+      break;
+    case viewer::UiMode::GoToPage:
+      m_go_to_page.enter();
+      break;
+    case viewer::UiMode::Search:
+      m_search->enter();
+      break;
+  }
+}
+
+bool Viewer::navigate_to_page(int page) {
+  if (page < 0 || page >= m_total_pages || page == m_current_page) {
+    return false;
+  }
+  m_current_page = page;
+  request_page_render(m_current_page);
+  return true;
+}
+
+bool Viewer::handle_page_pan(char key) {
+  bool viewport_changed = false;
+  const float factor = (std::isupper(key) != 0) ? 2 : 1;
+  key = static_cast<char>(std::tolower(static_cast<unsigned char>(key)));
+  switch (key) {
+    case 'w':  // pan up
+      viewport_changed = m_page_view.update_viewport(0, -PAN_STEP_RATIO * factor);
+      break;
+    case 'a':  // pan left
+      viewport_changed = m_page_view.update_viewport(-PAN_STEP_RATIO * factor, 0);
+      break;
+    case 's':  // pan down
+      viewport_changed = m_page_view.update_viewport(0, PAN_STEP_RATIO * factor);
+      break;
+    case 'd':  // pan right
+      viewport_changed = m_page_view.update_viewport(PAN_STEP_RATIO * factor, 0);
+      break;
+    default:  // do nothing for the rest
+      break;
+  }
+
+  return viewport_changed;
+}
+
 bool Viewer::handle_resize(ResizeDebouncer& debouncer) {
   const ResizeState state = debouncer.poll(m_term.was_resized(), std::chrono::steady_clock::now());
   switch (state) {
@@ -111,19 +325,30 @@ bool Viewer::handle_resize(ResizeDebouncer& debouncer) {
   return false;
 }
 
-Viewer::Dimensions Viewer::available_window(const TermSize& ts) const {
-  return Dimensions{
-      .width = ts.columns * ts.cell_pixel_width,
-      .height = (ts.rows - 2) * ts.cell_pixel_height,
-  };
-}
-
-bool Viewer::is_preview_compatible() const {
-  const auto& displayed = m_render.latest_frame;
-  const auto& target = m_render.target_state;
-
-  return displayed.page_num == target.page_num &&
-         displayed.rendered_page_specs.rotation == target.page_specs.rotation;
+void Viewer::request_page_render(int page_num) {
+  const TermSize ts = m_term.get_terminal_size();
+  if (TUI::is_window_too_small(ts)) {
+    return;  // draw_latest_frame handles showing of the guard message
+  }
+  if (const auto specs = m_parser->page_specs(page_num)) {
+    auto target_specs = specs->rotate_quarter_clockwise(m_rotation_degrees / 90);
+    // ts.height - 2 due to rows taken by top and bottom bar
+    const float zoom_factor = TUI::calculate_zoom_factor(ts,
+                                                         target_specs,
+                                                         {
+                                                             .cols = ts.columns,
+                                                             .rows = ts.rows - 2,
+                                                         },
+                                                         m_page_view.current_zoom());
+    target_specs = target_specs.scale(zoom_factor);
+    const std::size_t req_id = m_renderer->request_page(
+        page_num, zoom_factor, target_specs, m_shm_supported ? "shm" : "tempfile");
+    m_render.target_state = {
+        .req_id = req_id,
+        .page_num = page_num,
+        .page_specs = target_specs,
+    };
+  }
 }
 
 bool Viewer::fetch_latest_frame() {
@@ -149,6 +374,100 @@ bool Viewer::fetch_latest_frame() {
   return true;
 }
 
+void Viewer::draw_for_current_mode() {
+  const auto policy = viewer::presentation_for(m_ui_mode);
+  const auto ts = m_term.get_terminal_size();
+  const bool window_too_small = TUI::is_window_too_small(ts);
+
+  if (window_too_small) {
+    std::print("{}", TUI::guard_message(ts));
+    terminal::hide_cursor();
+    std::fflush(stdout);
+    return;
+  }
+
+  bool show_cursor = policy.show_input_cursor;
+
+  switch (m_ui_mode) {
+    case viewer::UiMode::Browse:
+      draw_latest_frame(true, policy.show_bottom_status_bar);
+      break;
+    case viewer::UiMode::GoToPage: {
+      draw_latest_frame(true, policy.show_bottom_status_bar);
+      const auto go_to_page_presentation = m_go_to_page.presentation(ts);
+      std::print("{}", go_to_page_presentation.bottom_bar_sequence);
+      std::fflush(stdout);
+      show_cursor &= go_to_page_presentation.show_cursor;
+      break;
+    }
+    case viewer::UiMode::Help: {
+      std::string sequence;
+      sequence += terminal::reset_screen_and_cursor_string();
+      sequence += kitty::clear_dim_layer();
+      sequence += TUI::help_overlay(ts);
+
+      std::print("{}", sequence);
+      std::fflush(stdout);
+      break;
+    }
+    case viewer::UiMode::Search: {
+      draw_latest_frame(true, policy.show_bottom_status_bar);
+      const auto search_presentation = m_search->presentation(ts);
+      std::print("{}", search_presentation.bottom_bar_sequence);
+      std::fflush(stdout);
+      show_cursor &= search_presentation.show_cursor;
+      break;
+    }
+  }
+
+  if (show_cursor) {
+    terminal::show_cursor();
+  } else {
+    terminal::hide_cursor();
+  }
+}
+
+void Viewer::draw_latest_frame(bool with_top_bar, bool with_bottom_bar) {
+  const TermSize ts = m_term.get_terminal_size();
+
+  const bool preview_pending = m_render.latest_frame.req_id != m_render.target_state.req_id;
+  if (preview_pending && !is_preview_compatible()) {
+    return;  // Keep existing frame until new frame arrives.
+  }
+
+  const auto& source_specs = m_render.latest_frame.rendered_page_specs;
+  const auto& target_specs = m_render.target_state.page_specs;
+  std::string sequence = latest_frame_sequence({
+      .existing =
+          {
+              .width = source_specs.width,
+              .height = source_specs.height,
+          },
+      .target =
+          {
+              .width = target_specs.width,
+              .height = target_specs.height,
+          },
+  });
+
+  if (with_top_bar) {
+    sequence += top_status_bar_with_stats(
+        ts, m_render.latest_frame, m_parser->get_document_name(), m_current_page, m_total_pages);
+  }
+
+  if (with_bottom_bar) {
+    sequence += bottom_bar(ts, m_page_view.current_zoom(), m_rotation_degrees);
+  }
+
+  // flush and display
+  std::print("{}", sequence);
+  std::fflush(stdout);
+
+  if (source_specs.width > 0 && source_specs.height > 0) {
+    m_render.last_transmitted_req_id = m_render.latest_frame.req_id;
+  }
+}
+
 std::string Viewer::latest_frame_sequence(const FrameDisplayParams& params) {
   const auto [existing_width, existing_height] = params.existing;
   if (existing_width <= 0 || existing_height <= 0) {
@@ -165,41 +484,6 @@ std::string Viewer::latest_frame_sequence(const FrameDisplayParams& params) {
   sequence += highlight_sequence(params, frame_layout);
 
   return sequence;
-}
-
-viewer::FrameLayout Viewer::calculate_display_layout(const FrameDisplayParams& params) {
-  const auto ts = m_term.get_terminal_size();
-  const auto [existing_width, existing_height] = params.existing;
-  const auto [target_width, target_height] = params.target;
-
-  // 2 rows taken by top and bottom bar
-  // start drawing from row 2 due to row 1 being taken by top bar.
-  const TUI::ContentArea area = {
-      .cols = ts.columns,
-      .rows = ts.rows - 2,
-      .start_row = 2,
-      .start_col = 1,
-  };
-  const auto [width, height] = available_window(ts);
-  const auto target_crop_window = m_page_view.calculate_crop_window(target_width,
-                                                                    target_height,
-                                                                    {
-                                                                        .max_width_pixels = width,
-                                                                        .max_height_pixels = height,
-                                                                    });
-  const auto frame_layout = viewer::calculate_frame_layout(
-      {
-          .width = existing_width,
-          .height = existing_height,
-      },
-      {
-          .width = target_width,
-          .height = target_height,
-      },
-      target_crop_window,
-      ts,
-      area);
-  return frame_layout;
 }
 
 std::string Viewer::page_image_sequence(const FrameDisplayParams& params,
@@ -297,336 +581,52 @@ std::string Viewer::highlight_sequence(const FrameDisplayParams& params,
   return sequence;
 }
 
-void Viewer::draw_latest_frame(bool with_top_bar, bool with_bottom_bar) {
-  const TermSize ts = m_term.get_terminal_size();
-
-  const bool preview_pending = m_render.latest_frame.req_id != m_render.target_state.req_id;
-  if (preview_pending && !is_preview_compatible()) {
-    return;  // Keep existing frame until new frame arrives.
-  }
-
-  const auto& source_specs = m_render.latest_frame.rendered_page_specs;
-  const auto& target_specs = m_render.target_state.page_specs;
-  std::string sequence = latest_frame_sequence({
-      .existing =
-          {
-              .width = source_specs.width,
-              .height = source_specs.height,
-          },
-      .target =
-          {
-              .width = target_specs.width,
-              .height = target_specs.height,
-          },
-  });
-
-  if (with_top_bar) {
-    sequence += top_status_bar_with_stats(
-        ts, m_render.latest_frame, m_parser->get_document_name(), m_current_page, m_total_pages);
-  }
-
-  if (with_bottom_bar) {
-    sequence += bottom_bar(ts, m_page_view.current_zoom(), m_rotation_degrees);
-  }
-
-  // flush and display
-  std::print("{}", sequence);
-  std::fflush(stdout);
-
-  if (source_specs.width > 0 && source_specs.height > 0) {
-    m_render.last_transmitted_req_id = m_render.latest_frame.req_id;
-  }
-}
-
-void Viewer::request_page_render(int page_num) {
-  const TermSize ts = m_term.get_terminal_size();
-  if (TUI::is_window_too_small(ts)) {
-    return;  // draw_latest_frame handles showing of the guard message
-  }
-  if (const auto specs = m_parser->page_specs(page_num)) {
-    auto target_specs = specs->rotate_quarter_clockwise(m_rotation_degrees / 90);
-    // ts.height - 2 due to rows taken by top and bottom bar
-    const float zoom_factor = TUI::calculate_zoom_factor(ts,
-                                                         target_specs,
-                                                         {
-                                                             .cols = ts.columns,
-                                                             .rows = ts.rows - 2,
-                                                         },
-                                                         m_page_view.current_zoom());
-    target_specs = target_specs.scale(zoom_factor);
-    const std::size_t req_id = m_renderer->request_page(
-        page_num, zoom_factor, target_specs, m_shm_supported ? "shm" : "tempfile");
-    m_render.target_state = {
-        .req_id = req_id,
-        .page_num = page_num,
-        .page_specs = target_specs,
-    };
-  }
-}
-
-bool Viewer::handle_page_pan(char key) {
-  bool viewport_changed = false;
-  const float factor = (std::isupper(key) != 0) ? 2 : 1;
-  key = static_cast<char>(std::tolower(static_cast<unsigned char>(key)));
-  switch (key) {
-    case 'w':  // pan up
-      viewport_changed = m_page_view.update_viewport(0, -PAN_STEP_RATIO * factor);
-      break;
-    case 'a':  // pan left
-      viewport_changed = m_page_view.update_viewport(-PAN_STEP_RATIO * factor, 0);
-      break;
-    case 's':  // pan down
-      viewport_changed = m_page_view.update_viewport(0, PAN_STEP_RATIO * factor);
-      break;
-    case 'd':  // pan right
-      viewport_changed = m_page_view.update_viewport(PAN_STEP_RATIO * factor, 0);
-      break;
-    default:  // do nothing for the rest
-      break;
-  }
-
-  return viewport_changed;
-}
-
-bool Viewer::handle_help_input(const InputEvent& event) {
-  if (m_ui_mode != viewer::UiMode::Help) {
-    PLOG_ERROR << "handle_help_input called when ui_mode is not Help";
-    return false;
-  }
-
-  if (event.key == key_char && event.char_value == 'q') {
-    m_running = false;
-    return true;
-  }
-
-  if (event.key == key_escape) {
-    transition_to(viewer::UiMode::Browse);
-    return true;
-  }
-  return false;
-}
-
-bool Viewer::handle_browse_input(const InputEvent& event) {
-  static constexpr std::string_view pan_keys = "wWaAsSdD";
-  if (m_ui_mode != viewer::UiMode::Browse) {
-    PLOG_ERROR << "handle_browse_input being called when ui_mode is not browse";
-    return false;
-  }
-
-  auto [key, char_value] = event;
-  if (key == key_none) {
-    return false;
-  }
-
-  switch (key) {
-    case key_right_arrow:
-      return navigate_to_page(m_current_page + 1);
-    case key_left_arrow:
-      return navigate_to_page(m_current_page - 1);
-    case key_char:
-      if (char_value == 'q') {  // quit
-        m_running = false;
-        return false;
-      }
-      if (char_value == '?') {
-        transition_to(viewer::UiMode::Help);
-        return true;
-      }
-      if (char_value == 'g') {
-        transition_to(viewer::UiMode::GoToPage);
-        // redraw through main loop
-        return m_running;
-      }
-      if (char_value == '/') {
-        transition_to(viewer::UiMode::Search);
-        // redraw through main loop
-        return m_running;
-      }
-      if (char_value == 'z') {  // reset zoom and crop offsets
-        if (m_page_view.current_zoom() != 1.0) {
-          m_page_view.reset_offsets_to_default();
-          m_page_view.reset_zoom_to_default();
-          request_page_render(m_current_page);
-          return true;
-        }
-        return false;
-      }
-      if (char_value == '=' || char_value == '+') {  // zoom in
-        if (m_page_view.change_zoom_index(1)) {
-          request_page_render(m_current_page);
-          return true;
-        }
-        return false;
-      }
-      if (char_value == '-' || char_value == '_') {  // zoom out
-        if (m_page_view.change_zoom_index(-1)) {
-          request_page_render(m_current_page);
-          return true;
-        }
-        return false;
-      }
-      if (char_value == 'r') {
-        m_rotation_degrees = (m_rotation_degrees + 90) % 360;
-        request_page_render(m_current_page);
-        return false;
-      }
-      if (pan_keys.contains(char_value)) {  // handle panning
-        return handle_page_pan(char_value);
-      }
-      return false;  // any un-supported key return false;
-    default:         // do nothing for the rest
-      return false;
-  }
-}
-
-void Viewer::transition_to(viewer::UiMode next) {
-  if (m_ui_mode == next) {
-    return;
-  }
-
-  switch (m_ui_mode) {
-    case viewer::UiMode::Browse:
-      break;
-    case viewer::UiMode::GoToPage:
-      m_go_to_page.leave();
-      break;
-    case viewer::UiMode::Help:
-      std::print("{}", kitty::clear_dim_layer());
-      break;
-    case viewer::UiMode::Search:
-      std::print("{}", kitty::hide_image_placement(HIGHLIGHT_SLOT_ID));
-      m_search->leave();
-      break;
-  }
-
-  m_ui_mode = next;
-
-  switch (next) {
-    case viewer::UiMode::Browse:
-    case viewer::UiMode::Help:
-      break;
-    case viewer::UiMode::GoToPage:
-      m_go_to_page.enter();
-      break;
-    case viewer::UiMode::Search:
-      m_search->enter();
-      break;
-  }
-}
-
-bool Viewer::navigate_to_page(int page) {
-  if (page < 0 || page >= m_total_pages || page == m_current_page) {
-    return false;
-  }
-  m_current_page = page;
-  request_page_render(m_current_page);
-  return true;
-}
-
-void Viewer::draw_for_current_mode() {
-  const auto policy = viewer::presentation_for(m_ui_mode);
+viewer::FrameLayout Viewer::calculate_display_layout(const FrameDisplayParams& params) {
   const auto ts = m_term.get_terminal_size();
-  const bool window_too_small = TUI::is_window_too_small(ts);
+  const auto [existing_width, existing_height] = params.existing;
+  const auto [target_width, target_height] = params.target;
 
-  if (window_too_small) {
-    std::print("{}", TUI::guard_message(ts));
-    terminal::hide_cursor();
-    std::fflush(stdout);
-    return;
-  }
-
-  bool show_cursor = policy.show_input_cursor;
-
-  switch (m_ui_mode) {
-    case viewer::UiMode::Browse:
-      draw_latest_frame(true, policy.show_bottom_status_bar);
-      break;
-    case viewer::UiMode::GoToPage: {
-      draw_latest_frame(true, policy.show_bottom_status_bar);
-      const auto go_to_page_presentation = m_go_to_page.presentation(ts);
-      std::print("{}", go_to_page_presentation.bottom_bar_sequence);
-      std::fflush(stdout);
-      show_cursor &= go_to_page_presentation.show_cursor;
-      break;
-    }
-    case viewer::UiMode::Help: {
-      std::string sequence;
-      sequence += terminal::reset_screen_and_cursor_string();
-      sequence += kitty::clear_dim_layer();
-      sequence += TUI::help_overlay(ts);
-
-      std::print("{}", sequence);
-      std::fflush(stdout);
-      break;
-    }
-    case viewer::UiMode::Search: {
-      draw_latest_frame(true, policy.show_bottom_status_bar);
-      const auto search_presentation = m_search->presentation(ts);
-      std::print("{}", search_presentation.bottom_bar_sequence);
-      std::fflush(stdout);
-      show_cursor &= search_presentation.show_cursor;
-      break;
-    }
-  }
-
-  if (show_cursor) {
-    terminal::show_cursor();
-  } else {
-    terminal::hide_cursor();
-  }
+  // 2 rows taken by top and bottom bar
+  // start drawing from row 2 due to row 1 being taken by top bar.
+  const TUI::ContentArea area = {
+      .cols = ts.columns,
+      .rows = ts.rows - 2,
+      .start_row = 2,
+      .start_col = 1,
+  };
+  const auto [width, height] = available_window(ts);
+  const auto target_crop_window = m_page_view.calculate_crop_window(target_width,
+                                                                    target_height,
+                                                                    {
+                                                                        .max_width_pixels = width,
+                                                                        .max_height_pixels = height,
+                                                                    });
+  const auto frame_layout = viewer::calculate_frame_layout(
+      {
+          .width = existing_width,
+          .height = existing_height,
+      },
+      {
+          .width = target_width,
+          .height = target_height,
+      },
+      target_crop_window,
+      ts,
+      area);
+  return frame_layout;
 }
 
-bool Viewer::process_keypress() {
-  const auto event = m_term.read_input(INPUT_POLL_RATE_MS);  // 60fps
+Viewer::Dimensions Viewer::available_window(const TermSize& ts) const {
+  return Dimensions{
+      .width = ts.columns * ts.cell_pixel_width,
+      .height = (ts.rows - 2) * ts.cell_pixel_height,
+  };
+}
 
-  if (TUI::is_window_too_small(m_term.get_terminal_size())) {
-    if (event.key == key_char && event.char_value == 'q') {
-      m_running = false;
-    }
-    return false;
-  }
+bool Viewer::is_preview_compatible() const {
+  const auto& displayed = m_render.latest_frame;
+  const auto& target = m_render.target_state;
 
-  switch (m_ui_mode) {
-    case viewer::UiMode::Browse:
-      return handle_browse_input(event);
-    case viewer::UiMode::Help:
-      return handle_help_input(event);
-    case viewer::UiMode::GoToPage: {
-      auto [_, redraw, close_go_to_page, target_page] =
-          m_go_to_page.handle_input(event, m_total_pages);
-      if (close_go_to_page) {
-        transition_to(viewer::UiMode::Browse);
-      }
-      const bool page_changed = target_page ? navigate_to_page(*target_page) : false;
-      return redraw || close_go_to_page || page_changed;
-    }
-    case viewer::UiMode::Search:
-      auto [_, redraw, close_search, navigation] = m_search->handle_input(event);
-      bool page_changed = false;
-      switch (navigation) {
-        case SearchController::Navigation::PreviousPage: {
-          page_changed = navigate_to_page(m_current_page - 1);
-          break;
-        }
-        case SearchController::Navigation::NextPage: {
-          page_changed = navigate_to_page(m_current_page + 1);
-          break;
-        }
-        case SearchController::Navigation::PreviousMatchingPage: {
-          page_changed = navigate_to_page(m_search->find_previous_matching_page(m_current_page));
-          break;
-        }
-        case SearchController::Navigation::NextMatchingPage: {
-          page_changed = navigate_to_page(m_search->find_next_matching_page(m_current_page));
-          break;
-        }
-        default:
-          break;
-      }
-      if (close_search) {
-        transition_to(viewer::UiMode::Browse);
-      }
-      return redraw || page_changed || close_search;
-  }
-  return false;
+  return displayed.page_num == target.page_num &&
+         displayed.rendered_page_specs.rotation == target.page_specs.rotation;
 }
