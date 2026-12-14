@@ -216,6 +216,12 @@ SearchController::SearchInputResponse SearchController::handle_input_results(
             .action = PageAction::PanRightLarge,
         };
       }
+      if (event.char_value == 'r') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::RotateClockwise,
+        };
+      }
       break;
     case key_left_arrow:
       return SearchInputResponse{

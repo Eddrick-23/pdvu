@@ -163,9 +163,7 @@ bool Viewer::handle_browse_input(const InputEvent& event) {
         return change_zoom(-1);
       }
       if (char_value == 'r') {
-        m_rotation_degrees = (m_rotation_degrees + 90) % 360;
-        request_page_render(m_current_page);
-        return false;
+        return rotate_clockwise();
       }
       if (pan_keys.contains(char_value)) {  // handle panning
         return handle_page_pan(char_value);
@@ -267,6 +265,10 @@ bool Viewer::handle_search_input(const InputEvent& event) {
       page_action_redraw = handle_page_pan('D');
       break;
     }
+    case SearchController::PageAction::RotateClockwise: {
+      page_action_redraw = rotate_clockwise();
+      break;
+    }
     default:
       break;
   }
@@ -336,6 +338,12 @@ bool Viewer::reset_zoom() {
     return true;
   }
   return false;
+}
+
+bool Viewer::rotate_clockwise() {
+  m_rotation_degrees = (m_rotation_degrees + 90) % 360;
+  request_page_render(m_current_page);
+  return false;  // no existing support for rotated preview frames
 }
 
 bool Viewer::handle_page_pan(char key) {

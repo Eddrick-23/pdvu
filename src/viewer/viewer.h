@@ -188,6 +188,16 @@ class Viewer {
   bool reset_zoom();
 
   /**
+   * @brief Rotates the current page clockwise by 90 degrees and requests a new render.
+   *
+   * Wraps the desired rotation at 360 degrees. The existing frame remains displayed
+   * until the new frame arrives because rotated preview frames are not supported.
+   *
+   * @return Always false to defer redraw until render completion; rotation still changes.
+   */
+  bool rotate_clockwise();
+
+  /**
    * @brief Applies a directional pan command to PageView.
    *
    * @param key One of w, a, s, d or its uppercase equivalent(move by larger step).
