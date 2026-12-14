@@ -109,42 +109,10 @@ bool Viewer::process_keypress() {
       return handle_browse_input(event);
     case viewer::UiMode::Help:
       return handle_help_input(event);
-    case viewer::UiMode::GoToPage: {
-      auto [_, redraw, close_go_to_page, target_page] =
-          m_go_to_page.handle_input(event, m_total_pages);
-      if (close_go_to_page) {
-        transition_to(viewer::UiMode::Browse);
-      }
-      const bool page_changed = target_page ? navigate_to_page(*target_page) : false;
-      return redraw || close_go_to_page || page_changed;
-    }
+    case viewer::UiMode::GoToPage:
+      return handle_go_to_page_input(event);
     case viewer::UiMode::Search:
-      auto [_, redraw, close_search, navigation] = m_search->handle_input(event);
-      bool page_changed = false;
-      switch (navigation) {
-        case SearchController::Navigation::PreviousPage: {
-          page_changed = navigate_to_page(m_current_page - 1);
-          break;
-        }
-        case SearchController::Navigation::NextPage: {
-          page_changed = navigate_to_page(m_current_page + 1);
-          break;
-        }
-        case SearchController::Navigation::PreviousMatchingPage: {
-          page_changed = navigate_to_page(m_search->find_previous_matching_page(m_current_page));
-          break;
-        }
-        case SearchController::Navigation::NextMatchingPage: {
-          page_changed = navigate_to_page(m_search->find_next_matching_page(m_current_page));
-          break;
-        }
-        default:
-          break;
-      }
-      if (close_search) {
-        transition_to(viewer::UiMode::Browse);
-      }
-      return redraw || page_changed || close_search;
+      return handle_search_input(event);
   }
   return false;
 }
@@ -238,6 +206,44 @@ bool Viewer::handle_help_input(const InputEvent& event) {
     return true;
   }
   return false;
+}
+
+bool Viewer::handle_go_to_page_input(const InputEvent& event) {
+  auto [_, redraw, close_go_to_page, target_page] = m_go_to_page.handle_input(event, m_total_pages);
+  if (close_go_to_page) {
+    transition_to(viewer::UiMode::Browse);
+  }
+  const bool page_changed = target_page ? navigate_to_page(*target_page) : false;
+  return redraw || close_go_to_page || page_changed;
+}
+
+bool Viewer::handle_search_input(const InputEvent& event) {
+  auto [_, redraw, close_search, navigation] = m_search->handle_input(event);
+  bool page_changed = false;
+  switch (navigation) {
+    case SearchController::Navigation::PreviousPage: {
+      page_changed = navigate_to_page(m_current_page - 1);
+      break;
+    }
+    case SearchController::Navigation::NextPage: {
+      page_changed = navigate_to_page(m_current_page + 1);
+      break;
+    }
+    case SearchController::Navigation::PreviousMatchingPage: {
+      page_changed = navigate_to_page(m_search->find_previous_matching_page(m_current_page));
+      break;
+    }
+    case SearchController::Navigation::NextMatchingPage: {
+      page_changed = navigate_to_page(m_search->find_next_matching_page(m_current_page));
+      break;
+    }
+    default:
+      break;
+  }
+  if (close_search) {
+    transition_to(viewer::UiMode::Browse);
+  }
+  return redraw || page_changed || close_search;
 }
 
 void Viewer::transition_to(viewer::UiMode next) {

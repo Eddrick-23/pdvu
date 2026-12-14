@@ -124,6 +124,31 @@ class Viewer {
   bool handle_help_input(const InputEvent& event);
 
   /**
+   * @brief Handles one input event while GoToPage is active.
+   *
+   * Delegates editing and submission to GoToPageController, returns to Browse
+   * when closure is requested, and applies any target page through navigate_to_page().
+   *
+   * @pre The active UI mode is GoToPage.
+   * @param event Decoded terminal input event.
+   * @return true when the controller requests a redraw, GoToPage closes, or the page changes.
+   */
+  bool handle_go_to_page_input(const InputEvent& event);
+
+  /**
+   * @brief Handles one input event while Search is active.
+   *
+   * Delegates phase-specific input to SearchController, resolves ordinary or matching-page
+   * navigation relative to the current page, and applies it through navigate_to_page().
+   * Returns to Browse when closure is requested, clearing the search session and highlights.
+   *
+   * @pre The active UI mode is Search.
+   * @param event Decoded terminal input event.
+   * @return true when the controller requests a redraw, the page changes, or Search closes.
+   */
+  bool handle_search_input(const InputEvent& event);
+
+  /**
    * Handles ui state transitions
    * like closing and opening input bars, cleaning up overlays
    * Updates the m_ui_mode member variable.
