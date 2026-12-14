@@ -140,7 +140,7 @@ class Viewer {
    *
    * Delegates phase-specific input to SearchController, resolves ordinary or matching-page
    * navigation relative to the current page, and applies it through navigate_to_page().
-   * Handles zoom and page panning behavior similar to Browse mode.
+   * Handles zoom, panning, and rotation behavior similar to Browse mode.
    * Returns to Browse when closure is requested, clearing the search session and highlights.
    *
    * @pre The active UI mode is Search.
@@ -201,7 +201,7 @@ class Viewer {
    * @brief Applies a directional pan command to PageView.
    *
    * @param key One of w, a, s, d or its uppercase equivalent(move by larger step).
-   * @return true when the viewport offset changed and Browse should be redrawn.
+   * @return true when the viewport offset changed and the active mode should be redrawn.
    */
   bool handle_page_pan(char key);
 

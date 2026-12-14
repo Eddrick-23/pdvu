@@ -205,6 +205,8 @@ bool Viewer::handle_search_input(const InputEvent& event) {
   auto [_, redraw, close_search, action] = m_search->handle_input(event);
   bool page_action_redraw = false;
   switch (action) {
+    case SearchController::PageAction::None:
+      break;
     case SearchController::PageAction::PreviousPage: {
       page_action_redraw = navigate_to_page(m_current_page - 1);
       break;
@@ -269,8 +271,6 @@ bool Viewer::handle_search_input(const InputEvent& event) {
       page_action_redraw = rotate_clockwise();
       break;
     }
-    default:
-      break;
   }
   if (close_search) {
     transition_to(viewer::UiMode::Browse);
