@@ -140,11 +140,13 @@ class Viewer {
    *
    * Delegates phase-specific input to SearchController, resolves ordinary or matching-page
    * navigation relative to the current page, and applies it through navigate_to_page().
+   * Handles zoom behavior similar to Browse mode.
    * Returns to Browse when closure is requested, clearing the search session and highlights.
    *
    * @pre The active UI mode is Search.
    * @param event Decoded terminal input event.
-   * @return true when the controller requests a redraw, the page changes, or Search closes.
+   * @return true when the controller requests a redraw, page changes, zoom changes, or Search
+   * closes.
    */
   bool handle_search_input(const InputEvent& event);
 

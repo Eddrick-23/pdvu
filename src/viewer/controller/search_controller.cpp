@@ -141,25 +141,43 @@ SearchController::SearchInputResponse SearchController::handle_input_results(
       if (event.char_value == 'n') {
         return SearchInputResponse{
             .consumed = true,
-            .navigation = Navigation::NextMatchingPage,
+            .action = PageAction::NextMatchingPage,
         };
       }
       if (event.char_value == 'N') {
         return SearchInputResponse{
             .consumed = true,
-            .navigation = Navigation::PreviousMatchingPage,
+            .action = PageAction::PreviousMatchingPage,
+        };
+      }
+      if (event.char_value == '=' || event.char_value == '+') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::ZoomIn,
+        };
+      }
+      if (event.char_value == '-' || event.char_value == '_') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::ZoomOut,
+        };
+      }
+      if (event.char_value == 'z') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::ResetZoom,
         };
       }
       break;
     case key_left_arrow:
       return SearchInputResponse{
           .consumed = true,
-          .navigation = Navigation::PreviousPage,
+          .action = PageAction::PreviousPage,
       };
     case key_right_arrow:
       return SearchInputResponse{
           .consumed = true,
-          .navigation = Navigation::NextPage,
+          .action = PageAction::NextPage,
       };
     default:
       break;

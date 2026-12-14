@@ -220,21 +220,45 @@ bool Viewer::handle_go_to_page_input(const InputEvent& event) {
 bool Viewer::handle_search_input(const InputEvent& event) {
   auto [_, redraw, close_search, navigation] = m_search->handle_input(event);
   bool page_changed = false;
+  bool zoom_changed = false;
   switch (navigation) {
-    case SearchController::Navigation::PreviousPage: {
+    case SearchController::PageAction::PreviousPage: {
       page_changed = navigate_to_page(m_current_page - 1);
       break;
     }
-    case SearchController::Navigation::NextPage: {
+    case SearchController::PageAction::NextPage: {
       page_changed = navigate_to_page(m_current_page + 1);
       break;
     }
-    case SearchController::Navigation::PreviousMatchingPage: {
+    case SearchController::PageAction::PreviousMatchingPage: {
       page_changed = navigate_to_page(m_search->find_previous_matching_page(m_current_page));
       break;
     }
-    case SearchController::Navigation::NextMatchingPage: {
+    case SearchController::PageAction::NextMatchingPage: {
       page_changed = navigate_to_page(m_search->find_next_matching_page(m_current_page));
+      break;
+    }
+    case SearchController::PageAction::ZoomIn: {
+      zoom_changed = m_page_view.change_zoom_index(1);
+      if (zoom_changed) {
+        request_page_render(m_current_page);
+      }
+      break;
+    }
+    case SearchController::PageAction::ZoomOut: {
+      zoom_changed = m_page_view.change_zoom_index(-1);
+      if (zoom_changed) {
+        request_page_render(m_current_page);
+      }
+      break;
+    }
+    case SearchController::PageAction::ResetZoom: {
+      zoom_changed = m_page_view.current_zoom() != 1.0;
+      if (zoom_changed) {
+        m_page_view.reset_offsets_to_default();
+        m_page_view.reset_zoom_to_default();
+        request_page_render(m_current_page);
+      }
       break;
     }
     default:
@@ -243,7 +267,7 @@ bool Viewer::handle_search_input(const InputEvent& event) {
   if (close_search) {
     transition_to(viewer::UiMode::Browse);
   }
-  return redraw || page_changed || close_search;
+  return redraw || page_changed || zoom_changed || close_search;
 }
 
 void Viewer::transition_to(viewer::UiMode next) {
