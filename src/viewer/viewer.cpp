@@ -420,23 +420,9 @@ bool Viewer::handle_browse_input(const InputEvent& event) {
 
   switch (key) {
     case key_right_arrow:
-      if (m_current_page >= m_total_pages - 1) {
-        m_current_page = m_total_pages - 1;
-      } else {
-        m_current_page++;
-        request_page_render(m_current_page);
-        return true;
-      }
-      return false;
+      return navigate_to_page(m_current_page + 1);
     case key_left_arrow:
-      if (m_current_page <= 0) {
-        m_current_page = 0;
-      } else {
-        m_current_page--;
-        request_page_render(m_current_page);
-        return true;
-      }
-      return false;
+      return navigate_to_page(m_current_page - 1);
     case key_char:
       if (char_value == 'q') {  // quit
         m_running = false;
@@ -447,13 +433,11 @@ bool Viewer::handle_browse_input(const InputEvent& event) {
         return true;
       }
       if (char_value == 'g') {
-        // go to page
         transition_to(viewer::UiMode::GoToPage);
         // redraw through main loop
         return m_running;
       }
       if (char_value == '/') {
-        // go to page
         transition_to(viewer::UiMode::Search);
         // redraw through main loop
         return m_running;
@@ -530,6 +514,15 @@ void Viewer::transition_to(viewer::UiMode next) {
   }
 }
 
+bool Viewer::navigate_to_page(int page) {
+  if (page < 0 || page >= m_total_pages || page == m_current_page) {
+    return false;
+  }
+  m_current_page = page;
+  request_page_render(m_current_page);
+  return true;
+}
+
 void Viewer::draw_for_current_mode() {
   const auto policy = viewer::presentation_for(m_ui_mode);
   const auto ts = m_term.get_terminal_size();
@@ -604,42 +597,36 @@ bool Viewer::process_keypress() {
       if (close_go_to_page) {
         transition_to(viewer::UiMode::Browse);
       }
-
-      if (target_page && *target_page != m_current_page) {
-        request_page_render(*target_page);
-        m_current_page = *target_page;
-      }
-
-      return redraw || close_go_to_page;
+      const bool page_changed = target_page ? navigate_to_page(*target_page) : false;
+      return redraw || close_go_to_page || page_changed;
     }
     case viewer::UiMode::Search:
       auto [_, redraw, close_search, navigation] = m_search->handle_input(event);
+      bool page_changed = false;
       switch (navigation) {
         case SearchController::Navigation::PreviousPage: {
-          const int prev_page = m_current_page;
-          m_current_page = std::max(0, m_current_page - 1);
-          if (prev_page != m_current_page) {
-            request_page_render(m_current_page);
-          }
+          page_changed = navigate_to_page(m_current_page - 1);
           break;
         }
         case SearchController::Navigation::NextPage: {
-          const int prev_page = m_current_page;
-          m_current_page = std::min(m_total_pages - 1, m_current_page + 1);
-          if (prev_page != m_current_page) {
-            request_page_render(m_current_page);
-          }
+          page_changed = navigate_to_page(m_current_page + 1);
+          break;
+        }
+        case SearchController::Navigation::PreviousMatchingPage: {
+          page_changed = navigate_to_page(m_search->find_previous_matching_page(m_current_page));
+          break;
+        }
+        case SearchController::Navigation::NextMatchingPage: {
+          page_changed = navigate_to_page(m_search->find_next_matching_page(m_current_page));
           break;
         }
         default:
-          // TODO add for NextMatchingPage and PreviousMatchingPage
           break;
       }
       if (close_search) {
         transition_to(viewer::UiMode::Browse);
-        return true;
       }
-      return redraw;
+      return redraw || page_changed || close_search;
   }
   return false;
 }

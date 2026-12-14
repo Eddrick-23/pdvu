@@ -139,31 +139,52 @@ SearchController::SearchInputResponse SearchController::handle_input_results(
         return SearchInputResponse{.redraw = true};
       }
       if (event.char_value == 'n') {
-        // TODO
-        PLOG_INFO << "jump to next matching page";
-        return SearchInputResponse{.redraw = true, .navigation = Navigation::NextMatchingPage};
+        return SearchInputResponse{
+            .consumed = true,
+            .navigation = Navigation::NextMatchingPage,
+        };
       }
       if (event.char_value == 'N') {
-        // TODO
-        PLOG_INFO << "jump to previous matching page";
-        return SearchInputResponse{.redraw = true, .navigation = Navigation::PreviousMatchingPage};
+        return SearchInputResponse{
+            .consumed = true,
+            .navigation = Navigation::PreviousMatchingPage,
+        };
       }
       break;
     case key_left_arrow:
-      // TODO
-      PLOG_INFO << "scroll left";
-      return SearchInputResponse{.redraw = true, .navigation = Navigation::PreviousPage};
+      return SearchInputResponse{
+          .consumed = true,
+          .navigation = Navigation::PreviousPage,
+      };
     case key_right_arrow:
-      // TODO
-      PLOG_INFO << "scroll right";
-      return SearchInputResponse{.redraw = true, .navigation = Navigation::NextPage};
+      return SearchInputResponse{
+          .consumed = true,
+          .navigation = Navigation::NextPage,
+      };
     default:
       break;
   }
-
-  // Page changes may require updating the SearchInputResponse to tell viewer to change pages
-  // or have the viewer provide callbacks
   return {};
+}
+
+int SearchController::find_next_matching_page(int page_num) {
+  if (m_completed.has_value()) {
+    auto it = std::ranges::upper_bound(m_completed->matching_pages, page_num);
+    if (it != m_completed->matching_pages.end()) {
+      return *it;
+    }
+  }
+  return page_num;
+}
+
+int SearchController::find_previous_matching_page(int page_num) {
+  if (m_completed.has_value()) {
+    auto it = std::ranges::lower_bound(m_completed->matching_pages, page_num);
+    if (it != m_completed->matching_pages.begin()) {  // find current page_num and step back by one
+      return *std::prev(it);
+    }
+  }
+  return page_num;
 }
 
 bool SearchController::update() {

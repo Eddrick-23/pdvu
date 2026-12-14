@@ -258,6 +258,14 @@ class Viewer {
   void transition_to(viewer::UiMode next);
 
   /**
+   * @brief Updates m_current_page to new target page. Makes a new render request if target page
+   * changed.
+   * @param page target page
+   * @return True if page changed, else false.
+   */
+  bool navigate_to_page(int page);
+
+  /**
    * @brief Describes the most recently requested render generation.
    *
    * The fields are updated together after a render request is dispatched. They

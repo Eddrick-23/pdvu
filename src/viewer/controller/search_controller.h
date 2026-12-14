@@ -61,6 +61,20 @@ class SearchController {
   std::vector<geometry::PageQuad> highlights_for_page(pdf::Parser& page_parser, int page_num) const;
 
   /**
+   * @brief Based on existing search hits, searches the closest page hit after input page.
+   * @param page_num Current page
+   * @return Next page with a search hit, or input if next page could not be found.
+   */
+  int find_next_matching_page(int page_num);
+
+  /**
+   * @brief Based on existing search hits, searches the closest page hit before input page.
+   * @param page_num Current page
+   * @return Next page with a search hit, or input if next page could not be found.
+   */
+  int find_previous_matching_page(int page_num);
+
+  /**
    * @brief Polls without waiting and applies a completion for the active request.
    * @return True when a matching completion updates state; false otherwise.
    * Stale completions are consumed and ignored.
