@@ -168,6 +168,54 @@ SearchController::SearchInputResponse SearchController::handle_input_results(
             .action = PageAction::ResetZoom,
         };
       }
+      if (event.char_value == 'w') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::PanUp,
+        };
+      }
+      if (event.char_value == 'W') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::PanUpLarge,
+        };
+      }
+      if (event.char_value == 's') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::PanDown,
+        };
+      }
+      if (event.char_value == 'S') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::PanDownLarge,
+        };
+      }
+      if (event.char_value == 'a') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::PanLeft,
+        };
+      }
+      if (event.char_value == 'A') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::PanLeftLarge,
+        };
+      }
+      if (event.char_value == 'd') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::PanRight,
+        };
+      }
+      if (event.char_value == 'D') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::PanRightLarge,
+        };
+      }
       break;
     case key_left_arrow:
       return SearchInputResponse{

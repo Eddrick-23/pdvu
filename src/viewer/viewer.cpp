@@ -119,7 +119,7 @@ bool Viewer::process_keypress() {
 
 bool Viewer::handle_browse_input(const InputEvent& event) {
   static constexpr std::string_view pan_keys = "wWaAsSdD";
-  if (m_ui_mode != viewer::UiMode::Browse) {
+  if (m_ui_mode != viewer::UiMode::Browse) {  // TODO use assertions instead?
     PLOG_ERROR << "handle_browse_input being called when ui_mode is not browse";
     return false;
   }
@@ -154,27 +154,13 @@ bool Viewer::handle_browse_input(const InputEvent& event) {
         return m_running;
       }
       if (char_value == 'z') {  // reset zoom and crop offsets
-        if (m_page_view.current_zoom() != 1.0) {
-          m_page_view.reset_offsets_to_default();
-          m_page_view.reset_zoom_to_default();
-          request_page_render(m_current_page);
-          return true;
-        }
-        return false;
+        return reset_zoom();
       }
       if (char_value == '=' || char_value == '+') {  // zoom in
-        if (m_page_view.change_zoom_index(1)) {
-          request_page_render(m_current_page);
-          return true;
-        }
-        return false;
+        return change_zoom(1);
       }
       if (char_value == '-' || char_value == '_') {  // zoom out
-        if (m_page_view.change_zoom_index(-1)) {
-          request_page_render(m_current_page);
-          return true;
-        }
-        return false;
+        return change_zoom(-1);
       }
       if (char_value == 'r') {
         m_rotation_degrees = (m_rotation_degrees + 90) % 360;
@@ -191,7 +177,7 @@ bool Viewer::handle_browse_input(const InputEvent& event) {
 }
 
 bool Viewer::handle_help_input(const InputEvent& event) {
-  if (m_ui_mode != viewer::UiMode::Help) {
+  if (m_ui_mode != viewer::UiMode::Help) {  // TODO use assertions instead?
     PLOG_ERROR << "handle_help_input called when ui_mode is not Help";
     return false;
   }
@@ -218,47 +204,67 @@ bool Viewer::handle_go_to_page_input(const InputEvent& event) {
 }
 
 bool Viewer::handle_search_input(const InputEvent& event) {
-  auto [_, redraw, close_search, navigation] = m_search->handle_input(event);
-  bool page_changed = false;
-  bool zoom_changed = false;
-  switch (navigation) {
+  auto [_, redraw, close_search, action] = m_search->handle_input(event);
+  bool page_action_redraw = false;
+  switch (action) {
     case SearchController::PageAction::PreviousPage: {
-      page_changed = navigate_to_page(m_current_page - 1);
+      page_action_redraw = navigate_to_page(m_current_page - 1);
       break;
     }
     case SearchController::PageAction::NextPage: {
-      page_changed = navigate_to_page(m_current_page + 1);
+      page_action_redraw = navigate_to_page(m_current_page + 1);
       break;
     }
     case SearchController::PageAction::PreviousMatchingPage: {
-      page_changed = navigate_to_page(m_search->find_previous_matching_page(m_current_page));
+      page_action_redraw = navigate_to_page(m_search->find_previous_matching_page(m_current_page));
       break;
     }
     case SearchController::PageAction::NextMatchingPage: {
-      page_changed = navigate_to_page(m_search->find_next_matching_page(m_current_page));
+      page_action_redraw = navigate_to_page(m_search->find_next_matching_page(m_current_page));
       break;
     }
     case SearchController::PageAction::ZoomIn: {
-      zoom_changed = m_page_view.change_zoom_index(1);
-      if (zoom_changed) {
-        request_page_render(m_current_page);
-      }
+      page_action_redraw = change_zoom(1);
       break;
     }
     case SearchController::PageAction::ZoomOut: {
-      zoom_changed = m_page_view.change_zoom_index(-1);
-      if (zoom_changed) {
-        request_page_render(m_current_page);
-      }
+      page_action_redraw = change_zoom(-1);
       break;
     }
     case SearchController::PageAction::ResetZoom: {
-      zoom_changed = m_page_view.current_zoom() != 1.0;
-      if (zoom_changed) {
-        m_page_view.reset_offsets_to_default();
-        m_page_view.reset_zoom_to_default();
-        request_page_render(m_current_page);
-      }
+      page_action_redraw = reset_zoom();
+      break;
+    }
+    case SearchController::PageAction::PanUp: {
+      page_action_redraw = handle_page_pan('w');
+      break;
+    }
+    case SearchController::PageAction::PanUpLarge: {
+      page_action_redraw = handle_page_pan('W');
+      break;
+    }
+    case SearchController::PageAction::PanDown: {
+      page_action_redraw = handle_page_pan('s');
+      break;
+    }
+    case SearchController::PageAction::PanDownLarge: {
+      page_action_redraw = handle_page_pan('S');
+      break;
+    }
+    case SearchController::PageAction::PanLeft: {
+      page_action_redraw = handle_page_pan('a');
+      break;
+    }
+    case SearchController::PageAction::PanLeftLarge: {
+      page_action_redraw = handle_page_pan('A');
+      break;
+    }
+    case SearchController::PageAction::PanRight: {
+      page_action_redraw = handle_page_pan('d');
+      break;
+    }
+    case SearchController::PageAction::PanRightLarge: {
+      page_action_redraw = handle_page_pan('D');
       break;
     }
     default:
@@ -267,7 +273,7 @@ bool Viewer::handle_search_input(const InputEvent& event) {
   if (close_search) {
     transition_to(viewer::UiMode::Browse);
   }
-  return redraw || page_changed || zoom_changed || close_search;
+  return redraw || page_action_redraw || close_search;
 }
 
 void Viewer::transition_to(viewer::UiMode next) {
@@ -312,6 +318,24 @@ bool Viewer::navigate_to_page(int page) {
   m_current_page = page;
   request_page_render(m_current_page);
   return true;
+}
+
+bool Viewer::change_zoom(int delta) {
+  const bool zoom_changed = m_page_view.change_zoom_index(delta);
+  if (zoom_changed) {
+    request_page_render(m_current_page);
+  }
+  return zoom_changed;
+}
+
+bool Viewer::reset_zoom() {
+  if (m_page_view.current_zoom() != 1.0) {
+    m_page_view.reset_offsets_to_default();
+    m_page_view.reset_zoom_to_default();
+    request_page_render(m_current_page);
+    return true;
+  }
+  return false;
 }
 
 bool Viewer::handle_page_pan(char key) {

@@ -36,7 +36,6 @@ class SearchController {
     ZoomIn,
     ZoomOut,
     ResetZoom,
-    RotateClockwise,
     PanUp,
     PanDown,
     PanLeft,
@@ -45,6 +44,7 @@ class SearchController {
     PanDownLarge,
     PanLeftLarge,
     PanRightLarge,
+    RotateClockwise,
   };
 
   struct SearchInputResponse {
