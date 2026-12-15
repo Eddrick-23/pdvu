@@ -8,11 +8,12 @@
 
 #include "plog/Log.h"
 #include "render/parser.h"
-#include "search/search_engine.h"
+#include "search/search_engine_interface.h"
+#include "search/search_types.h"
 #include "terminal/tui.h"
 #include "utils/geometry.h"
 
-SearchController::SearchController(std::unique_ptr<SearchEngine> engine)
+SearchController::SearchController(std::unique_ptr<ISearchEngine> engine)
     : m_engine(std::move(engine)) {}
 
 void SearchController::enter() {
@@ -83,12 +84,12 @@ SearchController::SearchInputResponse SearchController::handle_input_editing(
       return {};
     case TUI::InputBar::Action::Changed:
       m_input.clear_error();
-      return SearchInputResponse{.redraw = true};
+      return SearchInputResponse{.consumed = true, .redraw = true};
     case TUI::InputBar::Action::Cancelled:
-      return SearchInputResponse{.redraw = true, .close_search = true};
+      return SearchInputResponse{.consumed = true, .redraw = true, .close_search = true};
     case TUI::InputBar::Action::Submitted:
       if (m_input.value().empty()) {  // exit on empty inputs
-        return SearchInputResponse{.redraw = true, .close_search = true};
+        return SearchInputResponse{.consumed = true, .redraw = true, .close_search = true};
       }
 
       try {
@@ -102,7 +103,7 @@ SearchController::SearchInputResponse SearchController::handle_input_editing(
 
         m_input.set_error("SEARCH FAILED: ");
         PLOG_ERROR << "Could not submit search: " << e.what();
-        return SearchInputResponse{.redraw = true};
+        return SearchInputResponse{.consumed = true, .redraw = true};
       }
 
       PLOG_INFO << "Submitted search: " << m_submitted_query;
@@ -141,25 +142,97 @@ SearchController::SearchInputResponse SearchController::handle_input_results(
       if (event.char_value == 'n') {
         return SearchInputResponse{
             .consumed = true,
-            .navigation = Navigation::NextMatchingPage,
+            .action = PageAction::NextMatchingPage,
         };
       }
       if (event.char_value == 'N') {
         return SearchInputResponse{
             .consumed = true,
-            .navigation = Navigation::PreviousMatchingPage,
+            .action = PageAction::PreviousMatchingPage,
+        };
+      }
+      if (event.char_value == '=' || event.char_value == '+') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::ZoomIn,
+        };
+      }
+      if (event.char_value == '-' || event.char_value == '_') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::ZoomOut,
+        };
+      }
+      if (event.char_value == 'z') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::ResetZoom,
+        };
+      }
+      if (event.char_value == 'w') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::PanUp,
+        };
+      }
+      if (event.char_value == 'W') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::PanUpLarge,
+        };
+      }
+      if (event.char_value == 's') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::PanDown,
+        };
+      }
+      if (event.char_value == 'S') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::PanDownLarge,
+        };
+      }
+      if (event.char_value == 'a') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::PanLeft,
+        };
+      }
+      if (event.char_value == 'A') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::PanLeftLarge,
+        };
+      }
+      if (event.char_value == 'd') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::PanRight,
+        };
+      }
+      if (event.char_value == 'D') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::PanRightLarge,
+        };
+      }
+      if (event.char_value == 'r') {
+        return SearchInputResponse{
+            .consumed = true,
+            .action = PageAction::RotateClockwise,
         };
       }
       break;
     case key_left_arrow:
       return SearchInputResponse{
           .consumed = true,
-          .navigation = Navigation::PreviousPage,
+          .action = PageAction::PreviousPage,
       };
     case key_right_arrow:
       return SearchInputResponse{
           .consumed = true,
-          .navigation = Navigation::NextPage,
+          .action = PageAction::NextPage,
       };
     default:
       break;
@@ -200,7 +273,7 @@ bool SearchController::update() {
   m_active_id.reset();
 
   switch (result->outcome) {
-    case SearchEngine::SearchOutcome::Completed:
+    case search::SearchOutcome::Completed:
       m_completed = CompletedSearch{
           .query = m_submitted_query,
           .matching_pages = std::move(result->matching_pages),
@@ -209,12 +282,12 @@ bool SearchController::update() {
       PLOG_INFO << "Found " << m_completed->matching_pages.size() << " matching pages";
       break;
 
-    case SearchEngine::SearchOutcome::Cancelled:
+    case search::SearchOutcome::Cancelled:
       PLOG_INFO << "Search cancelled";
       m_phase = SearchPhase::Editing;
       break;
 
-    case SearchEngine::SearchOutcome::Failed:
+    case search::SearchOutcome::Failed:
       PLOG_ERROR << "Search failed: " << result->error_info;
       m_input.set_error("SEARCH FAILED: ");
       m_phase = SearchPhase::Editing;

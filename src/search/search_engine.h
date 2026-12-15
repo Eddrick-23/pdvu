@@ -9,48 +9,26 @@
 #include <vector>
 
 #include "render/parser.h"
+#include "search_engine_interface.h"
+#include "search_types.h"
 #include "utils/threadpool.h"
 
 /**
  * @brief A simple single parser implementation for text searching in pdf pages.
  */
-class SearchEngine {
+class SearchEngine : public ISearchEngine {
  public:
   explicit SearchEngine(const pdf::Parser& prototype_parser);
-  ~SearchEngine();
+  ~SearchEngine() override;
 
-  using RequestId = std::size_t;
-  /**
-   * @brief Cancels any running search and triggers a new async search. Use get_result to
-   * retrieve the completed search results.
-   * @param query text to search for
-   * @return A request id to match with SearchCompletion result
-   */
-  RequestId request_search(std::string query);
+  /// @copydoc ISearchEngine::request_search
+  search::RequestId request_search(std::string query) override;
 
-  /**
-   * @brief cancels any currently running search
-   */
-  void cancel_search();
+  /// @copydoc ISearchEngine::cancel_search
+  void cancel_search() override;
 
-  enum class SearchOutcome { Completed, Cancelled, Failed };
-
-  /**
-   * @brief Contains completed search results and search outcome status
-   */
-  struct SearchCompletion {
-    RequestId id;
-    SearchOutcome outcome;
-    std::vector<int> matching_pages;  ///< Only meaningful for SearchOutcome::Completed
-    std::string error_info;           ///< Only meaningful for SearchOutcome::Failed
-  };
-
-  /**
-   * @brief Consume the latest search result
-   * @return An optional containing search result and status. Returns std::nullopt if search is
-   * still running.
-   */
-  std::optional<SearchCompletion> get_result();
+  /// @copydoc ISearchEngine::get_result
+  std::optional<search::SearchCompletion> get_result() override;
 
  private:
   /**
@@ -68,9 +46,9 @@ class SearchEngine {
                                                                 std::stop_token stop) const;
   std::unique_ptr<pdf::Parser> m_parser;
 
-  RequestId m_req_id = 0;  // protected by shared-state mutex
+  search::RequestId m_req_id = 0;  // protected by shared-state mutex
   std::stop_source m_search_stop;
-  std::future<SearchCompletion> m_result;
+  std::future<search::SearchCompletion> m_result;
 
   // declare last since it depends on other fields above
   ThreadPool m_pool{1};

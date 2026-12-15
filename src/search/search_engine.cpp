@@ -7,7 +7,12 @@
 #include <vector>
 
 #include "render/parser.h"
+#include "search_types.h"
 #include "utils/threadpool.h"
+
+using search::RequestId;
+using search::SearchCompletion;
+using search::SearchOutcome;
 
 SearchEngine::SearchEngine(const pdf::Parser& prototype_parser)
     : m_parser(prototype_parser.duplicate()) {}
@@ -16,7 +21,8 @@ SearchEngine::~SearchEngine() { m_search_stop.request_stop(); }
 
 void SearchEngine::cancel_search() { m_search_stop.request_stop(); }
 
-SearchEngine::RequestId SearchEngine::request_search(std::string query) {
+RequestId SearchEngine::request_search(std::string query) {
+  using namespace search;
   cancel_search();
 
   m_search_stop = std::stop_source{};
@@ -62,7 +68,7 @@ SearchEngine::RequestId SearchEngine::request_search(std::string query) {
   return id;
 }
 
-std::optional<SearchEngine::SearchCompletion> SearchEngine::get_result() {
+std::optional<SearchCompletion> SearchEngine::get_result() {
   if (!m_result.valid()) {
     return std::nullopt;
   }

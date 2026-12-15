@@ -12,6 +12,7 @@
 
 #include "render/parser.h"
 #include "search/search_engine.h"
+#include "search/search_types.h"
 
 namespace {
 class MockParser : public pdf::Parser {
@@ -45,7 +46,7 @@ std::filesystem::path fixtures_dir() {
 
 auto pdf_file_path(std::string_view filename) { return fixtures_dir() / "pdf" / filename; }
 
-std::optional<SearchEngine::SearchCompletion> wait_for_result(SearchEngine& engine) {
+std::optional<search::SearchCompletion> wait_for_result(SearchEngine& engine) {
   using namespace std::chrono_literals;
   const auto deadline = std::chrono::steady_clock::now() + 2s;
 
@@ -80,7 +81,7 @@ TEST(SearchEngineTest, ReturnsOnlyPagesWithMatches) {
 
   ASSERT_TRUE(result.has_value()) << "Search did not complete";
   EXPECT_EQ(result->id, id);
-  ASSERT_EQ(result->outcome, SearchEngine::SearchOutcome::Completed) << result->error_info;
+  ASSERT_EQ(result->outcome, search::SearchOutcome::Completed) << result->error_info;
   EXPECT_THAT(result->matching_pages, testing::ElementsAre(1, 2));
 };
 TEST(SearchEngineTest, ReturnsCancelledCompletion) {
@@ -106,7 +107,7 @@ TEST(SearchEngineTest, ReturnsCancelledCompletion) {
 
   ASSERT_TRUE(result.has_value()) << "Search did not complete";
   EXPECT_EQ(result->id, id);
-  EXPECT_EQ(result->outcome, SearchEngine::SearchOutcome::Cancelled);
+  EXPECT_EQ(result->outcome, search::SearchOutcome::Cancelled);
   EXPECT_TRUE(result->matching_pages.empty());
 };
 
@@ -126,7 +127,7 @@ TEST(SearchEngineTest, ParserExceptionReturnsFailedCompletion) {
 
   ASSERT_TRUE(result.has_value());
   EXPECT_EQ(result->id, id);
-  EXPECT_EQ(result->outcome, SearchEngine::SearchOutcome::Failed);
+  EXPECT_EQ(result->outcome, search::SearchOutcome::Failed);
   EXPECT_TRUE(result->matching_pages.empty());
 };
 
@@ -140,7 +141,7 @@ TEST(SearchEngineIntegration, FindsMatchingPage) {
 
   ASSERT_TRUE(result.has_value()) << "Search did not complete";
   EXPECT_EQ(result->id, id);
-  ASSERT_EQ(result->outcome, SearchEngine::SearchOutcome::Completed) << result->error_info;
+  ASSERT_EQ(result->outcome, search::SearchOutcome::Completed) << result->error_info;
   EXPECT_THAT(result->matching_pages, testing::ElementsAre(1));
 }
 
@@ -155,7 +156,7 @@ TEST(SearchEngineIntegration, ReturnsCancelledCompletion) {
 
   ASSERT_TRUE(result.has_value()) << "Search did not complete";
   EXPECT_EQ(result->id, id);
-  EXPECT_EQ(result->outcome, SearchEngine::SearchOutcome::Cancelled);
+  EXPECT_EQ(result->outcome, search::SearchOutcome::Cancelled);
   EXPECT_TRUE(result->matching_pages.empty());
 }
 

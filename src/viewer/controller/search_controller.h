@@ -2,7 +2,9 @@
 #include <memory>
 #include <vector>
 
-#include "search/search_engine.h"
+#include "render/parser.h"
+#include "search/search_engine_interface.h"
+#include "search/search_types.h"
 #include "terminal/input_event.h"
 #include "terminal/inputbar.h"
 #include "terminal/terminal.h"
@@ -15,7 +17,7 @@
  */
 class SearchController {
  public:
-  explicit SearchController(std::unique_ptr<SearchEngine> engine);
+  explicit SearchController(std::unique_ptr<ISearchEngine> engine);
 
   /**
    * @brief Requests cancellation of active searches and starts a fresh input session.
@@ -27,19 +29,31 @@ class SearchController {
    */
   void leave();
 
-  enum class Navigation {
+  enum class PageAction {
     None,
     PreviousPage,
     NextPage,
     PreviousMatchingPage,
     NextMatchingPage,
+    ZoomIn,
+    ZoomOut,
+    ResetZoom,
+    PanUp,
+    PanDown,
+    PanLeft,
+    PanRight,
+    PanUpLarge,
+    PanDownLarge,
+    PanLeftLarge,
+    PanRightLarge,
+    RotateClockwise,
   };
 
   struct SearchInputResponse {
-    bool consumed = false;      ///< Prevent further handling of this input event.
-    bool redraw = false;        ///< Presentation changed and should be redrawn.
-    bool close_search = false;  ///< Caller should leave search mode and call leave().
-    Navigation navigation = Navigation::None;  ///< Caller to handle page navigation if any.
+    bool consumed = false;                 ///< Prevent further handling of this input event.
+    bool redraw = false;                   ///< Presentation changed and should be redrawn.
+    bool close_search = false;             ///< Caller should leave search mode and call leave().
+    PageAction action = PageAction::None;  ///< Caller to handle page actions if any.
   };
 
   struct SearchPresentation {
@@ -100,9 +114,9 @@ class SearchController {
     std::vector<int> matching_pages;
   };
 
-  std::unique_ptr<SearchEngine> m_engine;  ///< Owned engine; search requests are managed here
+  std::unique_ptr<ISearchEngine> m_engine;  ///< Owned engine; search requests are managed here
   TUI::InputBar m_input{"SEARCH: "};
-  std::optional<SearchEngine::RequestId> m_active_id;
+  std::optional<search::RequestId> m_active_id;
   std::optional<CompletedSearch> m_completed;
   std::string m_submitted_query;
 

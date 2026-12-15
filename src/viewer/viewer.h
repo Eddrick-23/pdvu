@@ -140,11 +140,13 @@ class Viewer {
    *
    * Delegates phase-specific input to SearchController, resolves ordinary or matching-page
    * navigation relative to the current page, and applies it through navigate_to_page().
+   * Handles zoom, panning, and rotation behavior similar to Browse mode.
    * Returns to Browse when closure is requested, clearing the search session and highlights.
    *
    * @pre The active UI mode is Search.
    * @param event Decoded terminal input event.
-   * @return true when the controller requests a redraw, the page changes, or Search closes.
+   * @return true when the controller requests a redraw, handling PageActions requires redraws, or
+   * Search closes.
    */
   bool handle_search_input(const InputEvent& event);
 
@@ -165,10 +167,41 @@ class Viewer {
   bool navigate_to_page(int page);
 
   /**
+   * @brief Moves through the supported zoom levels and requests a render when zoom changes.
+   *
+   * The zoom index is clamped to the available range. Viewport offsets are preserved.
+   * No render is requested when the resulting zoom index is unchanged.
+   *
+   * @param delta Number of zoom steps to move; positive zooms in, negative zooms out.
+   * @return true when zoom changed and the active mode should be redrawn immediately.
+   */
+  bool change_zoom(int delta);
+
+  /**
+   * @brief Restores default zoom and centered viewport offsets when zoom differs from 1.0x.
+   *
+   * Requests a render of the current page after resetting. If zoom is already 1.0x,
+   * leaves viewport offsets unchanged and does not request a render.
+   *
+   * @return true when the reset was applied and the active mode should be redrawn immediately.
+   */
+  bool reset_zoom();
+
+  /**
+   * @brief Rotates the current page clockwise by 90 degrees and requests a new render.
+   *
+   * Wraps the desired rotation at 360 degrees. The existing frame remains displayed
+   * until the new frame arrives because rotated preview frames are not supported.
+   *
+   * @return Always false to defer redraw until render completion; rotation still changes.
+   */
+  bool rotate_clockwise();
+
+  /**
    * @brief Applies a directional pan command to PageView.
    *
    * @param key One of w, a, s, d or its uppercase equivalent(move by larger step).
-   * @return true when the viewport offset changed and Browse should be redrawn.
+   * @return true when the viewport offset changed and the active mode should be redrawn.
    */
   bool handle_page_pan(char key);
 
