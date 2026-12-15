@@ -2,7 +2,8 @@
 #include <memory>
 #include <vector>
 
-#include "search/search_engine.h"
+#include "render/parser.h"
+#include "search/search_engine_interface.h"
 #include "search/search_types.h"
 #include "terminal/input_event.h"
 #include "terminal/inputbar.h"
@@ -16,7 +17,7 @@
  */
 class SearchController {
  public:
-  explicit SearchController(std::unique_ptr<SearchEngine> engine);
+  explicit SearchController(std::unique_ptr<ISearchEngine> engine);
 
   /**
    * @brief Requests cancellation of active searches and starts a fresh input session.
@@ -113,7 +114,7 @@ class SearchController {
     std::vector<int> matching_pages;
   };
 
-  std::unique_ptr<SearchEngine> m_engine;  ///< Owned engine; search requests are managed here
+  std::unique_ptr<ISearchEngine> m_engine;  ///< Owned engine; search requests are managed here
   TUI::InputBar m_input{"SEARCH: "};
   std::optional<search::RequestId> m_active_id;
   std::optional<CompletedSearch> m_completed;

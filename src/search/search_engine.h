@@ -9,36 +9,26 @@
 #include <vector>
 
 #include "render/parser.h"
+#include "search_engine_interface.h"
 #include "search_types.h"
 #include "utils/threadpool.h"
 
 /**
  * @brief A simple single parser implementation for text searching in pdf pages.
  */
-class SearchEngine {
+class SearchEngine : public ISearchEngine {
  public:
   explicit SearchEngine(const pdf::Parser& prototype_parser);
-  ~SearchEngine();
+  ~SearchEngine() override;
 
-  /**
-   * @brief Cancels any running search and triggers a new async search. Use get_result to
-   * retrieve the completed search results.
-   * @param query text to search for
-   * @return A request id to match with SearchCompletion result
-   */
-  search::RequestId request_search(std::string query);
+  /// @copydoc ISearchEngine::request_search
+  search::RequestId request_search(std::string query) override;
 
-  /**
-   * @brief cancels any currently running search
-   */
-  void cancel_search();
+  /// @copydoc ISearchEngine::cancel_search
+  void cancel_search() override;
 
-  /**
-   * @brief Consume the latest search result
-   * @return An optional containing search result and status. Returns std::nullopt if search is
-   * still running.
-   */
-  std::optional<search::SearchCompletion> get_result();
+  /// @copydoc ISearchEngine::get_result
+  std::optional<search::SearchCompletion> get_result() override;
 
  private:
   /**

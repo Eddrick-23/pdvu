@@ -8,12 +8,12 @@
 
 #include "plog/Log.h"
 #include "render/parser.h"
-#include "search/search_engine.h"
+#include "search/search_engine_interface.h"
 #include "search/search_types.h"
 #include "terminal/tui.h"
 #include "utils/geometry.h"
 
-SearchController::SearchController(std::unique_ptr<SearchEngine> engine)
+SearchController::SearchController(std::unique_ptr<ISearchEngine> engine)
     : m_engine(std::move(engine)) {}
 
 void SearchController::enter() {
