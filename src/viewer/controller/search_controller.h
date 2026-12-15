@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "search/search_engine.h"
+#include "search/search_types.h"
 #include "terminal/input_event.h"
 #include "terminal/inputbar.h"
 #include "terminal/terminal.h"
@@ -114,7 +115,7 @@ class SearchController {
 
   std::unique_ptr<SearchEngine> m_engine;  ///< Owned engine; search requests are managed here
   TUI::InputBar m_input{"SEARCH: "};
-  std::optional<SearchEngine::RequestId> m_active_id;
+  std::optional<search::RequestId> m_active_id;
   std::optional<CompletedSearch> m_completed;
   std::string m_submitted_query;
 

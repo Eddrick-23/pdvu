@@ -9,6 +9,7 @@
 #include "plog/Log.h"
 #include "render/parser.h"
 #include "search/search_engine.h"
+#include "search/search_types.h"
 #include "terminal/tui.h"
 #include "utils/geometry.h"
 
@@ -272,7 +273,7 @@ bool SearchController::update() {
   m_active_id.reset();
 
   switch (result->outcome) {
-    case SearchEngine::SearchOutcome::Completed:
+    case search::SearchOutcome::Completed:
       m_completed = CompletedSearch{
           .query = m_submitted_query,
           .matching_pages = std::move(result->matching_pages),
@@ -281,12 +282,12 @@ bool SearchController::update() {
       PLOG_INFO << "Found " << m_completed->matching_pages.size() << " matching pages";
       break;
 
-    case SearchEngine::SearchOutcome::Cancelled:
+    case search::SearchOutcome::Cancelled:
       PLOG_INFO << "Search cancelled";
       m_phase = SearchPhase::Editing;
       break;
 
-    case SearchEngine::SearchOutcome::Failed:
+    case search::SearchOutcome::Failed:
       PLOG_ERROR << "Search failed: " << result->error_info;
       m_input.set_error("SEARCH FAILED: ");
       m_phase = SearchPhase::Editing;
