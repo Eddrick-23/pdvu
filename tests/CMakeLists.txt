@@ -28,8 +28,9 @@ add_executable(unit_tests
     terminal/test_kitty.cpp
     viewer/test_pageview.cpp
     viewer/test_frame_layout.cpp
-    search/test_search_engine.cpp
     viewer/controller/test_gotopage_controller.cpp
+    viewer/controller/test_search_controller.cpp
+    search/test_search_engine.cpp
     # Add new test files here
 )
 

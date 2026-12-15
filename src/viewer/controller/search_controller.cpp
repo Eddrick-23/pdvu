@@ -84,12 +84,12 @@ SearchController::SearchInputResponse SearchController::handle_input_editing(
       return {};
     case TUI::InputBar::Action::Changed:
       m_input.clear_error();
-      return SearchInputResponse{.redraw = true};
+      return SearchInputResponse{.consumed = true, .redraw = true};
     case TUI::InputBar::Action::Cancelled:
-      return SearchInputResponse{.redraw = true, .close_search = true};
+      return SearchInputResponse{.consumed = true, .redraw = true, .close_search = true};
     case TUI::InputBar::Action::Submitted:
       if (m_input.value().empty()) {  // exit on empty inputs
-        return SearchInputResponse{.redraw = true, .close_search = true};
+        return SearchInputResponse{.consumed = true, .redraw = true, .close_search = true};
       }
 
       try {
@@ -103,7 +103,7 @@ SearchController::SearchInputResponse SearchController::handle_input_editing(
 
         m_input.set_error("SEARCH FAILED: ");
         PLOG_ERROR << "Could not submit search: " << e.what();
-        return SearchInputResponse{.redraw = true};
+        return SearchInputResponse{.consumed = true, .redraw = true};
       }
 
       PLOG_INFO << "Submitted search: " << m_submitted_query;
