@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <span>
+#include <stdexcept>
 #include <vector>
 
 #include "utils/geometry.h"
@@ -74,5 +75,7 @@ HighlightLayer render_highlight_layer(const geometry::PixelSize& displayed_specs
       return overlay;
     }
   }
+
+  throw std::invalid_argument("Unsupported highlight transmission format");
 }
 }  // namespace pdf
