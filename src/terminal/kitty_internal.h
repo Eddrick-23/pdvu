@@ -1,8 +1,9 @@
 #pragma once
+#include <format>
 #include <string>
-#include <string_view>
 
 #include "utils/geometry.h"
+#include "utils/transmission.h"
 
 namespace kitty::detail {
 // encode 3 bytes of data per chunk into 4 bytes
@@ -48,7 +49,7 @@ inline std::string build_kitty_sequence(const std::string& filepath, int img_id,
                                         const geometry::PixelSize& img_dimensions,
                                         const geometry::PixelSize& offsets,
                                         const geometry::PixelSize& crop_dimensions,
-                                        std::string_view transmission_medium, bool transmit,
+                                        pdvu::Transmission transmission_medium, bool transmit,
                                         int target_cols, int target_rows, int pixel_format,
                                         int z_index) {
   std::string sequence;
@@ -58,7 +59,7 @@ inline std::string build_kitty_sequence(const std::string& filepath, int img_id,
         "\x1b_Ga=t,q=2,i={},t={},f={},s={},v={};{}"
         "\x1b\\",
         img_id,
-        transmission_medium,
+        transmission_medium == pdvu::Transmission::shm ? "s" : "f",
         pixel_format,
         img_dimensions.width,
         img_dimensions.height,

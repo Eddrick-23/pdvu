@@ -21,6 +21,8 @@
 #include "utils/profiling.h"
 #include "utils/ram_usage.h"
 #include "utils/resize_debouncer.h"
+#include "utils/shm.h"
+#include "utils/tempfile.h"
 
 namespace {  // utility functions and constants
 // UI and timing constants
@@ -47,13 +49,16 @@ constexpr int HIGHLIGHT_SLOT_ID = KITTY_SLOT_ID + 1;
 
 Viewer::Viewer(std::unique_ptr<pdf::Parser> main_parser,
                std::unique_ptr<RenderEngine> render_engine,
-               std::unique_ptr<SearchController> search, bool use_shm)
+               std::unique_ptr<SearchController> search, pdvu::Transmission transmission)
     : m_parser(std::move(main_parser)),
       m_renderer(std::move(render_engine)),
       m_search(std::move(search)) {
   ZoneScopedN("Viewer setup");
   m_total_pages = m_parser->num_pages();
-  m_shm_supported = use_shm && Shm::is_shm_supported();
+  m_transmission = transmission;
+  if (m_transmission == pdvu::Transmission::shm && !Shm::is_shm_supported()) {
+    m_transmission = pdvu::Transmission::tempfile;
+  }
 }
 
 void Viewer::run() {
@@ -404,7 +409,7 @@ void Viewer::request_page_render(int page_num) {
                                                          m_page_view.current_zoom());
     target_specs = target_specs.scale(zoom_factor);
     const std::size_t req_id = m_renderer->request_page(
-        page_num, zoom_factor, target_specs, m_shm_supported ? "shm" : "tempfile");
+        page_num, zoom_factor, target_specs, m_transmission);
     m_render.target_state = {
         .req_id = req_id,
         .page_num = page_num,
@@ -574,7 +579,7 @@ std::string Viewer::page_image_sequence(const FrameDisplayParams& params,
       {.width = existing_width, .height = existing_height},
       {.width = layout.source_crop_rect.x, .height = layout.source_crop_rect.y},
       {.width = layout.source_crop_rect.width, .height = layout.source_crop_rect.height},
-      m_shm_supported ? kitty::transmission::shm : kitty::transmission::tempfile,
+      m_render.latest_frame.transmission,
       need_transmit,
       pin_cols,
       pin_rows);
@@ -623,16 +628,25 @@ std::string Viewer::highlight_sequence(const FrameDisplayParams& params,
             .width = existing_width,
             .height = existing_height,
         },
-        raster_quads);
+        raster_quads,
+        m_transmission);
 
     sequence += terminal::move_cursor(layout.placement_origin.row, layout.placement_origin.col);
+    std::string path;
+    auto transmission = pdvu::Transmission::tempfile;
+    if (auto* tf = std::get_if<Tempfile>(&*m_render.highlight_layer)) {
+      path = tf->path();
+    } else if (auto* shm = std::get_if<SharedMemory>(&*m_render.highlight_layer)) {
+      path = shm->name();
+      transmission = pdvu::Transmission::shm;
+    }
     sequence += kitty::get_highlight_sqeuence(
-        m_render.highlight_layer->path(),
+        path,
         HIGHLIGHT_SLOT_ID,
         {.width = existing_width, .height = existing_height},
         {.width = layout.source_crop_rect.x, .height = layout.source_crop_rect.y},
         {.width = layout.source_crop_rect.width, .height = layout.source_crop_rect.height},
-        kitty::transmission::tempfile,
+        transmission,
         true,
         pin_cols,
         pin_rows);

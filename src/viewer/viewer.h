@@ -8,20 +8,22 @@
 #include "controller/search_controller.h"
 #include "frame_layout.h"
 #include "pageview.h"
+#include "render/highlight_layer.h"
 #include "render/parser.h"
 #include "render/render_engine.h"
 #include "terminal/terminal.h"
 #include "ui_mode.h"
 #include "utils/resize_debouncer.h"
+#include "utils/transmission.h"
 
 class Viewer {
  public:
   /**
-   * @brief Initializes the Viewer, setting up the parser, render engine, and checking shared memory
-   * support.
+   * @brief Initializes the Viewer and resolves the requested transmission medium,
+   * falling back to tempfile storage when shared memory is unavailable.
    */
   Viewer(std::unique_ptr<pdf::Parser> main_parser, std::unique_ptr<RenderEngine> render_engine,
-         std::unique_ptr<SearchController> search, bool use_shm);
+         std::unique_ptr<SearchController> search, pdvu::Transmission transmission);
 
   /**
    * @brief Runs the application event and rendering loop.
@@ -81,7 +83,7 @@ class Viewer {
         0;  ///< Render generation most recently transmitted to terminal
     RenderResult latest_frame =
         RenderResult{};  ///< Most recently accepted successful render available for display.
-    std::optional<Tempfile> highlight_layer;
+    std::optional<pdf::HighlightLayer> highlight_layer;
   };
 
   /**
@@ -302,14 +304,18 @@ class Viewer {
    *
    * In Search mode, synchronously queries the completed search's page matches and
    * transforms their quads using the displayed frame's scale and rotation.
-   * Rebuilds the RGBA tempfile in RenderState::highlight_layer, positions the cursor
-   * at the shared placement origin, and includes upload and placement commands
-   * using the page image's crop and preview sizing.
+   * Rebuilds the RGBA highlight buffer using shared memory when enabled and
+   * supported, or a tempfile otherwise. Stores the owning buffer in
+   * RenderState::highlight_layer and references its shared-memory name or tempfile
+   * path in the upload command. Positions the cursor at the shared placement origin
+   * and includes upload and placement commands using the page image's crop and
+   * preview sizing.
    *
    * @param params Displayed bitmap dimensions and desired target dimensions.
    * @param layout Shared crop and placement geometry for the page and highlights.
    * @return ANSI and Kitty commands, or an empty string outside Search mode, for nonpositive
    * source dimensions, or when the frame's transform parameters are invalid.
+   * @note The caller emits the returned sequence.
    */
   std::string highlight_sequence(const FrameDisplayParams& params,
                                  const viewer::FrameLayout& layout);
@@ -363,7 +369,8 @@ class Viewer {
   std::unique_ptr<SearchController> m_search;  ///< Track Search Ui state
 
   // configuration
-  bool m_shm_supported = false;  ///< Whether shared-memory transmission is enabled
+  pdvu::Transmission m_transmission =
+      pdvu::Transmission::tempfile;  ///< Selected medium after checking shared-memory support
 
   // Rendering state
   RenderState m_render;

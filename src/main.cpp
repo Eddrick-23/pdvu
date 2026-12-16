@@ -10,6 +10,7 @@
 #include "search/search_engine.h"
 #include "utils/logging.h"
 #include "utils/profiling.h"
+#include "utils/transmission.h"
 #include "viewer/controller/search_controller.h"
 #include "viewer/viewer.h"
 
@@ -115,8 +116,10 @@ int main(int argc, char** argv) {
 
   // 4) Inject dependencies to viewer and run
   try {
-    Viewer viewer(
-        std::move(parser), std::move(render_engine), std::move(search_controller), use_shm);
+    Viewer viewer(std::move(parser),
+                  std::move(render_engine),
+                  std::move(search_controller),
+                  use_shm ? pdvu::Transmission::shm : pdvu::Transmission::tempfile);
     PLOG_INFO << "Start up complete, starting loop";
     viewer.run();  // start main loop
     PLOG_INFO << "Shutdown session";

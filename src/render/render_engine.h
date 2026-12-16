@@ -11,6 +11,7 @@
 #include "utils/shm.h"
 #include "utils/tempfile.h"
 #include "utils/threadpool.h"
+#include "utils/transmission.h"
 
 struct PageDetails {
   int page_num;
@@ -24,7 +25,7 @@ struct PageDetails {
 };
 
 struct PageCacheData {
-  std::string transmission;
+  pdvu::Transmission transmission = pdvu::Transmission::tempfile;
   std::shared_ptr<SharedMemory> shm_data;
   std::shared_ptr<Tempfile> tempfile_data;
 
@@ -36,7 +37,7 @@ struct RenderRequest {
   float zoom;
   pdf::PageSpecs scaled_page_specs;  ///< Geometry requested by viewer
   size_t req_id;  ///< id tagged to this request. Matching result is tagged to same id.
-  std::string transmission;
+  pdvu::Transmission transmission = pdvu::Transmission::tempfile;
 };
 
 struct RenderResult {
@@ -46,7 +47,7 @@ struct RenderResult {
   std::string error_message;  // empty if successful
   int render_time_ms;
   std::string path_to_data;
-  std::string transmission;
+  pdvu::Transmission transmission = pdvu::Transmission::tempfile;
 };
 
 class RenderEngine {
@@ -56,7 +57,7 @@ class RenderEngine {
 
   // main thread calls to request a page
   std::size_t request_page(int page_num, float zoom, pdf::PageSpecs,
-                           const std::string& transmission);
+                           pdvu::Transmission transmission);
   // main thread calls to check if a result is ready
   std::optional<RenderResult> get_result();
 
