@@ -6,6 +6,7 @@
 #include <thread>
 
 #include "plog/Log.h"
+#include "render/pdf_constants.h"
 #include "render/render_engine.h"
 #include "search/search_engine.h"
 #include "utils/logging.h"
@@ -115,8 +116,10 @@ int main(int argc, char** argv) {
 
   // 4) Inject dependencies to viewer and run
   try {
-    Viewer viewer(
-        std::move(parser), std::move(render_engine), std::move(search_controller), use_shm);
+    Viewer viewer(std::move(parser),
+                  std::move(render_engine),
+                  std::move(search_controller),
+                  use_shm ? pdf::Transmission::shm : pdf::Transmission::tempfile);
     PLOG_INFO << "Start up complete, starting loop";
     viewer.run();  // start main loop
     PLOG_INFO << "Shutdown session";

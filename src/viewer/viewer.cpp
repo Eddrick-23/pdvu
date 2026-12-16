@@ -14,6 +14,7 @@
 #include "plog/Log.h"
 #include "render/highlight_layer.h"
 #include "render/parser.h"
+#include "render/pdf_constants.h"
 #include "terminal/kitty.h"
 #include "terminal/terminal.h"
 #include "terminal/tui.h"
@@ -21,6 +22,8 @@
 #include "utils/profiling.h"
 #include "utils/ram_usage.h"
 #include "utils/resize_debouncer.h"
+#include "utils/shm.h"
+#include "utils/tempfile.h"
 
 namespace {  // utility functions and constants
 // UI and timing constants
@@ -47,13 +50,13 @@ constexpr int HIGHLIGHT_SLOT_ID = KITTY_SLOT_ID + 1;
 
 Viewer::Viewer(std::unique_ptr<pdf::Parser> main_parser,
                std::unique_ptr<RenderEngine> render_engine,
-               std::unique_ptr<SearchController> search, bool use_shm)
+               std::unique_ptr<SearchController> search, pdf::Transmission transmission)
     : m_parser(std::move(main_parser)),
       m_renderer(std::move(render_engine)),
       m_search(std::move(search)) {
   ZoneScopedN("Viewer setup");
   m_total_pages = m_parser->num_pages();
-  m_shm_supported = use_shm && Shm::is_shm_supported();
+  m_shm_supported = transmission == pdf::Transmission::shm && Shm::is_shm_supported();
 }
 
 void Viewer::run() {
@@ -623,16 +626,23 @@ std::string Viewer::highlight_sequence(const FrameDisplayParams& params,
             .width = existing_width,
             .height = existing_height,
         },
-        raster_quads);
+        raster_quads,
+        m_shm_supported ? pdf::Transmission::shm : pdf::Transmission::tempfile);
 
     sequence += terminal::move_cursor(layout.placement_origin.row, layout.placement_origin.col);
+    std::string path;
+    if (auto* tf = std::get_if<Tempfile>(&*m_render.highlight_layer)) {
+      path = tf->path();
+    } else if (auto* shm = std::get_if<SharedMemory>(&*m_render.highlight_layer)) {
+      path = shm->name();
+    }
     sequence += kitty::get_highlight_sqeuence(
-        m_render.highlight_layer->path(),
+        path,
         HIGHLIGHT_SLOT_ID,
         {.width = existing_width, .height = existing_height},
         {.width = layout.source_crop_rect.x, .height = layout.source_crop_rect.y},
         {.width = layout.source_crop_rect.width, .height = layout.source_crop_rect.height},
-        kitty::transmission::tempfile,
+        m_shm_supported ? kitty::transmission::shm : kitty::transmission::tempfile,
         true,
         pin_cols,
         pin_rows);

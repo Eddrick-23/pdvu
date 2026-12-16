@@ -7,23 +7,17 @@
 #include <span>
 #include <vector>
 
+#include "pdf_constants.h"
 #include "utils/geometry.h"
 #include "utils/tempfile.h"
 
-namespace pdf {
-Tempfile render_highlight_layer(const geometry::PixelSize& displayed_specs,
-                                const std::vector<geometry::RasterQuad>& quads) {
-  using RGBA = std::array<uint8_t, 4>;
-  static constexpr RGBA yellow{255, 255, 0, 100};
-  // create an empty image buffer same size as target page
-  const auto pixel_count = static_cast<std::size_t>(displayed_specs.width) *
-                           static_cast<std::size_t>(displayed_specs.height);
+namespace {
+// define helper to fill up the data
+using RGBA = std::array<uint8_t, 4>;
+constexpr RGBA yellow{255, 255, 0, 100};
 
-  Tempfile overlay(pixel_count * sizeof(RGBA));
-
-  auto* data = static_cast<RGBA*>(overlay.data());
-  const std::span canvas(data, pixel_count);
-
+void fill_buffer_with_highlights(std::span<RGBA> buffer, const geometry::PixelSize& displayed_specs,
+                                 const std::vector<geometry::RasterQuad>& quads) {
   for (const auto& [upper_left, upper_right, lower_left, lower_right] : quads) {
     const auto [min_x, max_x] = std::minmax({
         upper_left.x,
@@ -52,11 +46,34 @@ Tempfile render_highlight_layer(const geometry::PixelSize& displayed_specs,
           (static_cast<std::size_t>(row) * static_cast<std::size_t>(displayed_specs.width)) +
           static_cast<std::size_t>(x0);
       const auto count = static_cast<std::size_t>(x1 - x0);
-      std::ranges::fill(canvas.subspan(offset, count), yellow);
+      std::ranges::fill(buffer.subspan(offset, count), yellow);
     }
   }
-
-  return overlay;
 }
+}  // namespace
 
+namespace pdf {
+HighlightLayer render_highlight_layer(const geometry::PixelSize& displayed_specs,
+                                      const std::vector<geometry::RasterQuad>& quads,
+                                      Transmission transmission) {
+  // create an empty image buffer same size as target page
+  const auto pixel_count = static_cast<std::size_t>(displayed_specs.width) *
+                           static_cast<std::size_t>(displayed_specs.height);
+  switch (transmission) {
+    case Transmission::tempfile: {
+      Tempfile overlay(pixel_count * sizeof(RGBA));
+      auto* data = static_cast<RGBA*>(overlay.data());
+      const std::span canvas(data, pixel_count);
+      fill_buffer_with_highlights(canvas, displayed_specs, quads);
+      return overlay;
+    }
+    case Transmission::shm: {
+      SharedMemory overlay(pixel_count * sizeof(RGBA));
+      auto* data = static_cast<RGBA*>(overlay.data());
+      const std::span canvas(data, pixel_count);
+      fill_buffer_with_highlights(canvas, displayed_specs, quads);
+      return overlay;
+    }
+  }
+}
 }  // namespace pdf
