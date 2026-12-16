@@ -7,7 +7,6 @@
 #include <span>
 #include <vector>
 
-#include "pdf_constants.h"
 #include "utils/geometry.h"
 #include "utils/tempfile.h"
 
@@ -55,19 +54,19 @@ void fill_buffer_with_highlights(std::span<RGBA> buffer, const geometry::PixelSi
 namespace pdf {
 HighlightLayer render_highlight_layer(const geometry::PixelSize& displayed_specs,
                                       const std::vector<geometry::RasterQuad>& quads,
-                                      Transmission transmission) {
+                                      pdvu::Transmission transmission) {
   // create an empty image buffer same size as target page
   const auto pixel_count = static_cast<std::size_t>(displayed_specs.width) *
                            static_cast<std::size_t>(displayed_specs.height);
   switch (transmission) {
-    case Transmission::tempfile: {
+    case pdvu::Transmission::tempfile: {
       Tempfile overlay(pixel_count * sizeof(RGBA));
       auto* data = static_cast<RGBA*>(overlay.data());
       const std::span canvas(data, pixel_count);
       fill_buffer_with_highlights(canvas, displayed_specs, quads);
       return overlay;
     }
-    case Transmission::shm: {
+    case pdvu::Transmission::shm: {
       SharedMemory overlay(pixel_count * sizeof(RGBA));
       auto* data = static_cast<RGBA*>(overlay.data());
       const std::span canvas(data, pixel_count);

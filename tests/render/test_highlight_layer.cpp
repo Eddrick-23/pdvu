@@ -10,7 +10,7 @@
 namespace {
 TEST(HighlightLayer, EmptyInputProducesTransparentRgbaImage) {
   const auto layer =
-      pdf::render_highlight_layer({.width = 4, .height = 3}, {}, pdf::Transmission::tempfile);
+      pdf::render_highlight_layer({.width = 4, .height = 3}, {}, pdvu::Transmission::tempfile);
   constexpr std::size_t pixel_count = 12;
   constexpr std::size_t bytes_per_pixel = 4;
 
@@ -31,7 +31,7 @@ TEST(HighlightLayer, RectanglePaintsOnlyExpectedRegion) {
       .lower_right = {.x = 5.0F, .y = 4.0F},
   };
   const auto layer = pdf::render_highlight_layer(
-      {.width = 8, .height = 6}, {rectangle}, pdf::Transmission::tempfile);
+      {.width = 8, .height = 6}, {rectangle}, pdvu::Transmission::tempfile);
   const auto* bytes = static_cast<const unsigned char*>(std::get<Tempfile>(layer).data());
 
   for (std::size_t y = 0; y < 6; ++y) {

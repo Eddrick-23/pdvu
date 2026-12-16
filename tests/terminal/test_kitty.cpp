@@ -4,6 +4,7 @@
 #include "terminal/kitty_internal.h"
 
 using namespace kitty;
+using pdvu::Transmission;
 
 size_t count_substr(const std::string& str, const std::string& substr) {
   if (substr.empty()) return 0;
@@ -57,7 +58,7 @@ TEST(KittyProtocol, ImageSequenceStructureAndParametersTransmit) {
                                           {.width = 600, .height = 800},
                                           {.width = 0, .height = 0},
                                           {.width = 0, .height = 0},
-                                          transmission::shm,
+                                          Transmission::shm,
                                           true);
 
   // Test escape characters
@@ -92,7 +93,7 @@ TEST(KittyProtocol, HighlightSequenceUsesRgbaAndPreservesPlacement) {
                                              {.width = 600, .height = 800},
                                              {.width = 12, .height = 34},
                                              {.width = 200, .height = 300},
-                                             transmission::tempfile,
+                                             Transmission::tempfile,
                                              true,
                                              40,
                                              30);
@@ -121,7 +122,7 @@ TEST(KittyProtocol, ImageSequenceStructureAndParametersNoTransmit) {
                                           {.width = 600, .height = 800},
                                           {.width = 0, .height = 0},
                                           {.width = 0, .height = 0},
-                                          transmission::shm,
+                                          Transmission::shm,
                                           false);
 
   EXPECT_TRUE(result.contains("i=1"));     // id = 1
@@ -144,14 +145,14 @@ TEST(KittyProtocol, ImageSequenceTransmissionFormat) {
                                        {.width = 100, .height = 100},
                                        {.width = 0, .height = 0},
                                        {.width = 0, .height = 0},
-                                       transmission::shm,
+                                       Transmission::shm,
                                        true);
   auto result_tempfile = get_image_sequence("testfile",
                                             1,
                                             {.width = 100, .height = 100},
                                             {.width = 0, .height = 0},
                                             {.width = 0, .height = 0},
-                                            transmission::tempfile,
+                                            Transmission::tempfile,
                                             true);
 
   EXPECT_TRUE(result_shm.contains("t=s"));
@@ -164,7 +165,7 @@ TEST(KittyProtocol, ImageSequenceOptionalImageDimensions) {
                                    {.width = 100, .height = 100},
                                    {.width = 0, .height = 0},
                                    {.width = 0, .height = 0},
-                                   transmission::shm,
+                                   Transmission::shm,
                                    true,
                                    50,
                                    50);
@@ -185,7 +186,7 @@ TEST(KittyProtocol, PathEncoding) {
                                      {.width = 100, .height = 100},
                                      {.width = 0, .height = 0},
                                      {.width = 0, .height = 0},
-                                     transmission::shm,
+                                     Transmission::shm,
                                      true);
     EXPECT_TRUE(result.contains(expected));
   }

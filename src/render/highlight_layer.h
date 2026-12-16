@@ -3,10 +3,10 @@
 #include <variant>
 #include <vector>
 
-#include "pdf_constants.h"
 #include "utils/geometry.h"
 #include "utils/shm.h"
 #include "utils/tempfile.h"
+#include "utils/transmission.h"
 
 namespace pdf {
 
@@ -29,6 +29,6 @@ using HighlightLayer = std::variant<Tempfile, SharedMemory>;
  */
 HighlightLayer render_highlight_layer(const geometry::PixelSize& displayed_specs,
                                       const std::vector<geometry::RasterQuad>& quads,
-                                      Transmission transmission);
+                                      pdvu::Transmission transmission);
 
 }  // namespace pdf

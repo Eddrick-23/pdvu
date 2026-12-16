@@ -10,20 +10,20 @@
 #include "pageview.h"
 #include "render/highlight_layer.h"
 #include "render/parser.h"
-#include "render/pdf_constants.h"
 #include "render/render_engine.h"
 #include "terminal/terminal.h"
 #include "ui_mode.h"
 #include "utils/resize_debouncer.h"
+#include "utils/transmission.h"
 
 class Viewer {
  public:
   /**
-   * @brief Initializes the Viewer, setting up the parser, render engine, and checking shared memory
-   * support.
+   * @brief Initializes the Viewer and resolves the requested transmission medium,
+   * falling back to tempfile storage when shared memory is unavailable.
    */
   Viewer(std::unique_ptr<pdf::Parser> main_parser, std::unique_ptr<RenderEngine> render_engine,
-         std::unique_ptr<SearchController> search, pdf::Transmission transmission);
+         std::unique_ptr<SearchController> search, pdvu::Transmission transmission);
 
   /**
    * @brief Runs the application event and rendering loop.
@@ -369,7 +369,8 @@ class Viewer {
   std::unique_ptr<SearchController> m_search;  ///< Track Search Ui state
 
   // configuration
-  bool m_shm_supported = false;  ///< Whether shared-memory transmission is enabled
+  pdvu::Transmission m_transmission =
+      pdvu::Transmission::tempfile;  ///< Selected medium after checking shared-memory support
 
   // Rendering state
   RenderState m_render;

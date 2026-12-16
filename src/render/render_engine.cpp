@@ -31,7 +31,7 @@ RenderEngine::~RenderEngine() {
 }
 
 std::size_t RenderEngine::request_page(int page_num, float zoom, pdf::PageSpecs ps,
-                                       const std::string& transmission) {
+                                       pdvu::Transmission transmission) {
   std::size_t id;
   {
     std::scoped_lock lock(state_mutex);
@@ -107,7 +107,8 @@ void RenderEngine::dispatch_page_write(const RenderRequest& req) {
   if (cached.has_value()) {
     const auto& data = cached.value();
     result.rendered_page_specs = data.rendered_page_specs;
-    result.path_to_data = data.transmission == "shm" ? new_shm->name() : new_temp->path();
+    result.path_to_data =
+        data.transmission == pdvu::Transmission::shm ? new_shm->name() : new_temp->path();
     result.transmission = data.transmission;
     int duration_ms =
         static_cast<int>(duration_cast<milliseconds>(steady_clock::now() - start).count());
@@ -132,7 +133,7 @@ void RenderEngine::dispatch_page_write(const RenderRequest& req) {
     void* buffer = nullptr;
 
     // set up pointers and buffers
-    if (req.transmission == "shm") {
+    if (req.transmission == pdvu::Transmission::shm) {
       new_shm = std::make_unique<SharedMemory>(ps.size);
       buffer = new_shm->data();
       result.path_to_data = new_shm->name();
@@ -248,7 +249,7 @@ std::optional<PageCacheData> RenderEngine::try_page_cache(const RenderRequest& r
 
   // shm does not allow reusing to we make a copy and write to the buffer
   // tempfile allows reusing so we reuse the same tempfile pointer
-  if (data.transmission == "shm") {
+  if (data.transmission == pdvu::Transmission::shm) {
     try {
       const size_t segment_size = data.shm_data->size();
       shm_ptr = std::make_unique<SharedMemory>(segment_size);
