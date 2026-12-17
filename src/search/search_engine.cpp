@@ -30,38 +30,33 @@ RequestId SearchEngine::request_search(std::string query) {
   const RequestId id = m_req_id++;
 
   auto task = [this, id, token, query = std::move(query)]() -> SearchCompletion {
+    using Clock = std::chrono::steady_clock;
+    const auto start = Clock::now();
+
+    SearchCompletion completion{
+        .id = id,
+        .outcome = SearchOutcome::Cancelled,
+        .matching_pages = {},
+        .error_info = {},
+    };
+
     try {
       auto result = search_document(query, token);
-      if (!result) {
-        return SearchCompletion{
-            .id = id,
-            .outcome = SearchOutcome::Cancelled,
-            .matching_pages = {},
-            .error_info = {},
-        };
+      if (result) {
+        completion.matching_pages = std::move(*result);
+        completion.outcome = SearchOutcome::Completed;
       }
-
-      return SearchCompletion{
-          .id = id,
-          .outcome = SearchOutcome::Completed,
-          .matching_pages = std::move(*result),
-          .error_info = {},
-      };
+      // no optional, keep the Cancelled outcome. Empty vector means completed but no matches.
     } catch (const std::exception& e) {
-      return SearchCompletion{
-          .id = id,
-          .outcome = SearchOutcome::Failed,
-          .matching_pages = {},
-          .error_info = {e.what()},
-      };
+      completion.outcome = SearchOutcome::Failed;
+      completion.error_info = e.what();
     } catch (...) {
-      return SearchCompletion{
-          .id = id,
-          .outcome = SearchOutcome::Failed,
-          .matching_pages = {},
-          .error_info = {"Unknown search error"},
-      };
+      completion.outcome = SearchOutcome::Failed;
+      completion.error_info = "Unknown search error";
     }
+
+    completion.elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - start);
+    return completion;
   };
 
   m_result = m_pool.submit(std::move(task));

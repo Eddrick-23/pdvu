@@ -1,4 +1,5 @@
 #pragma once
+#include <chrono>
 #include <memory>
 #include <vector>
 
@@ -112,6 +113,7 @@ class SearchController {
   struct CompletedSearch {
     std::string query;
     std::vector<int> matching_pages;
+    std::chrono::nanoseconds elapsed;
   };
 
   std::unique_ptr<ISearchEngine> m_engine;  ///< Owned engine; search requests are managed here
