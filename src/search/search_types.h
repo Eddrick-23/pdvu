@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <string>
 #include <vector>
@@ -18,13 +19,14 @@ enum class SearchOutcome {
 
 /// Completion of a search request, including its status and any results or error.
 struct SearchCompletion {
-  RequestId id;            ///< ID returned when the search was submitted.
+  RequestId id;           ///< ID returned when the search was submitted.
   SearchOutcome outcome;  ///< Final status of the request.
 
   /// Sorted, unique zero-based page indices; meaningful only for Completed.
   /// Empty when a completed search found no matches.
   std::vector<int> matching_pages;
-  std::string error_info;  ///< Failure description; meaningful only for Failed.
+  std::chrono::nanoseconds elapsed{};  ///< Time taken to search document.
+  std::string error_info;              ///< Failure description; meaningful only for Failed.
 };
 
 }  // namespace search

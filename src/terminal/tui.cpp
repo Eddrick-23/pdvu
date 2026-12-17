@@ -1,6 +1,7 @@
 #include "tui.h"
 
 #include <cassert>
+#include <chrono>
 #include <cstddef>
 #include <functional>
 #include <string>
@@ -129,17 +130,20 @@ std::string searching_status_bar(const TermSize& ts, std::string_view query) {
 }
 
 std::string search_result_status_bar(const TermSize& ts, std::string_view query,
-                                     std::size_t matching_pages) {
+                                     std::size_t matching_pages, std::chrono::nanoseconds elapsed) {
   if (is_window_too_small(ts)) {
     return {};
   }
 
   // Keep text out of the final column; the background still fills the whole row.
   const auto width = static_cast<std::size_t>(ts.columns - 1);
-  const std::string summary =
-      matching_pages == 0
-          ? "No matches"
-          : std::format("{} {}", matching_pages, matching_pages == 1 ? "page" : "pages");
+  const double seconds = std::chrono::duration<double>(elapsed).count();
+  const std::string summary = matching_pages == 0
+                                  ? std::format("No matches in {:.2f} s", seconds)
+                                  : std::format("{} {} in {:.2f} s",
+                                                matching_pages,
+                                                matching_pages == 1 ? "page" : "pages",
+                                                seconds);
 
   const std::string hint_no_matches =
       std::format("/ edit {} Esc close", symbols::box_single_line.at(179));

@@ -277,6 +277,7 @@ bool SearchController::update() {
       m_completed = CompletedSearch{
           .query = m_submitted_query,
           .matching_pages = std::move(result->matching_pages),
+          .elapsed = result->elapsed,
       };
       m_phase = SearchPhase::Results;
       PLOG_INFO << "Found " << m_completed->matching_pages.size() << " matching pages";
@@ -312,7 +313,7 @@ SearchController::SearchPresentation SearchController::presentation(const TermSi
     case SearchPhase::Results:
       return SearchPresentation{
           .bottom_bar_sequence = TUI::search_result_status_bar(
-              ts, m_completed->query, m_completed->matching_pages.size()),
+              ts, m_completed->query, m_completed->matching_pages.size(), m_completed->elapsed),
           .show_cursor = false,
       };
   }
