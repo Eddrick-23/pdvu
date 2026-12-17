@@ -1,6 +1,7 @@
 #pragma once
 #include <sys/fcntl.h>
 #include <sys/mman.h>
+#include <unistd.h>
 
 #include <cerrno>
 #include <string>
@@ -26,6 +27,7 @@ inline bool is_shm_supported() {
   }
 
   shm_unlink("/test_shm_support");
+  close(shm_fd);
   return true;
 }
 
