@@ -14,7 +14,7 @@
 - Multithreaded rendering
 - Tempfile and Posix Shared Memory Transmission formats
 - Page Zooming and Panning
-- text searching
+- Text searching
 
 ## Requirements
 
@@ -58,10 +58,10 @@ The commands below work on macOS and Linux. Build on each target OS and architec
      tofu_cjk_ext=yes
    ```
 
-   Use `build=release` for normal builds or `build=small` for a smaller binary. Keep `OUT=build/release` for either option.
-   The font options reduce size but may limit fallback coverage in PDFs without embedded fonts.
-
-   Before changing build options, run `make -C external/mupdf OUT=build/release clean`.
+    - Use `build=release` for normal builds or `build=small` for a smaller binary. Keep `OUT=build/release` for either
+      option.
+    - The font options reduce size but may limit fallback coverage in PDFs without embedded fonts.
+    - Before changing build options, run `make -C external/mupdf OUT=build/release clean`.
 
 3. **Build pdvu:**
 
