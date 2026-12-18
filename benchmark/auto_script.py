@@ -33,7 +33,7 @@ parser = argparse.ArgumentParser(
 parser.add_argument(
     "tool",
     type=str,
-    choices=["pdvu", "tdf", "Preview"],
+    choices=["pdvu", "tdf"],
     help="which pdf tool you are benchmarking",
 )
 
@@ -47,7 +47,7 @@ pids = [int(p) for p in result.stdout.split()]
 if not pids:
     raise RuntimeError(f"{args.tool} is not running")
 
-#Note tools like preview usually have multiple such processes under the same name
+#Note tools may have multiple processes under the same name
 #Usually taking the last one is the correct one
 pid = pids[-1]
 print(f"pid found: {pid}")
@@ -110,9 +110,7 @@ try:
 
     FAST_SCROLL_RIGHT(30)
 
-    GO_TO_PAGE(
-        200 if args.tool == "Preview" else 223, 1
-    )  # 223 is a heavy page in the image heavy pdf
+    GO_TO_PAGE(223, 1)  # 223 is a heavy page in the image heavy pdf
 
     FAST_SCROLL_LEFT(50)
 
@@ -125,9 +123,7 @@ try:
     FAST_SCROLL_RIGHT(40)
 
     ZOOM_IN(3, 0.5)
-    GO_TO_PAGE(
-        320 - 23 if args.tool == "Preview" else 320, 1
-    )  # 320 is a heavy page in the image heavy pdf
+    GO_TO_PAGE(320, 1)  # 320 is a heavy page in the image heavy pdf
     ZOOM_OUT(3, 0.5)
 
     SCROLL_LEFT(10)

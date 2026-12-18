@@ -18,31 +18,26 @@ def SET_TOOL(tool: str):
 NEXT_PAGE_KEY = {
     "pdvu": lambda: pyautogui.press("right"),
     "tdf": lambda: pyautogui.press("right"),
-    "Preview": lambda: pyautogui.hotkey("option", "down"),
 }
 
 PREV_PAGE_KEY = {
     "pdvu": lambda: pyautogui.press("left"),
     "tdf": lambda: pyautogui.press("left"),
-    "Preview": lambda: pyautogui.hotkey("option", "up"),
 }
 
 GO_TO_PAGE_INPUT_KEY = {
     "pdvu": lambda: pyautogui.press("g"),
     "tdf": lambda: pyautogui.press("g"),
-    "Preview": lambda: pyautogui.hotkey("command", "option", "g"),
 }
 
 # NOTE to allow zooming in tdf, we need to press g to put into the correct mode
 ZOOM_IN_KEY = {
     "pdvu": lambda: pyautogui.press("="),
     "tdf": lambda: pyautogui.press("o"),
-    "Preview": lambda: pyautogui.hotkey("command", "="),
 }
 ZOOM_OUT_KEY = {
     "pdvu": lambda: pyautogui.press("-"),
     "tdf": lambda: pyautogui.press("O"),
-    "Preview": lambda: pyautogui.hotkey("command", "-"),
 }
 
 
@@ -98,8 +93,6 @@ def FAST_SCROLL_LEFT(n: int):
 def SET_WINDOW_AND_MODE(tool: str):
     if tool == "tdf":
         pyautogui.press("z")
-    elif tool == "Preview":
-        pyautogui.hotkey("command", "2")
 
 
 def GO_TO_PAGE(n: int, sleep: float = 0.0):
