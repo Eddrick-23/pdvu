@@ -312,6 +312,7 @@ std::optional<PageSpecs> MuPDFParser::page_specs(int page_num) const {
   fz_context* ctx = m_context->borrow();
   fz_page* page = nullptr;
   fz_rect raw_bounds{};
+  fz_var(raw_bounds);
   fz_var(page);
   fz_try(ctx) {
     page = fz_load_page(ctx, m_doc, page_num);

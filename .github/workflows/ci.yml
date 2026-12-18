@@ -18,11 +18,22 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            cc: gcc-14
-            cxx: g++-14
+            cc: gcc-15
+            cxx: g++-15
           - os: macos-latest
             cc: clang
             cxx: clang++
+
+    defaults:
+      run:
+        shell: bash
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+      MUPDF_BUILD_OPTIONS: >-
+        build=release OUT=build/release
+        HAVE_X11=no HAVE_GLUT=no
+        tofu=yes tofu_cjk_ext=yes
 
     steps:
       - name: Checkout Code
@@ -33,35 +44,53 @@ jobs:
         run:
           echo "sha=$(git rev-parse HEAD:external/mupdf)" >>"$GITHUB_OUTPUT"
 
-      - name: Cache MuPDF checkout
+      - name: Restore MuPDF checkout
         id: cache-mupdf-checkout
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: |
             external/mupdf
             .git/modules/external/mupdf
-          key: ${{ matrix.os }}-mupdf-checkout-${{ steps.mupdf-commit.outputs.sha }}
+          key: mupdf-checkout-v2-${{ runner.os }}-${{ steps.mupdf-commit.outputs.sha }}
 
       - name: Fetch MuPDF submodule only
         if: steps.cache-mupdf-checkout.outputs.cache-hit != 'true'
         run: git submodule update --init --depth 1 --recursive external/mupdf
 
-      # Cache mupdf builds since they take a long time
-      - name: Cache MuPDF Build
+      # Save before restoring/building libraries so this cache contains only the checkout.
+      - name: Save MuPDF checkout
+        if: steps.cache-mupdf-checkout.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            external/mupdf
+            .git/modules/external/mupdf
+          key: ${{ steps.cache-mupdf-checkout.outputs.cache-primary-key }}
+
+      - name: Fingerprint MuPDF build settings
+        id: mupdf-build-config
+        run: |
+          {
+            printf '%s\n' "$CC" "$CXX" "$MUPDF_BUILD_OPTIONS"
+            "$CC" --version
+            "$CXX" --version
+          } > "$RUNNER_TEMP/mupdf-build-config.txt"
+          fingerprint=$(shasum -a 256 "$RUNNER_TEMP/mupdf-build-config.txt" | cut -d ' ' -f 1)
+          printf 'fingerprint=%s\n' "$fingerprint" >> "$GITHUB_OUTPUT"
+
+      - name: Cache MuPDF build
         id: cache-mupdf
         uses: actions/cache@v6
         with:
-          # Only cache the specific folder where the .a files and headers are saved
           path: external/mupdf/build/release
-          # key by os to prevent mixing binaries
-          key: ${{ matrix.os }}-mupdf-${{ hashFiles('external/mupdf/Makefile') }}
+          key: mupdf-build-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.mupdf-commit.outputs.sha }}-${{ steps.mupdf-build-config.outputs.fingerprint }}
 
       - name: Build MuPDF Headless
-        # Only runs if the cache was not found
         if: steps.cache-mupdf.outputs.cache-hit != 'true'
         run: |
-          cd external/mupdf
-          make HAVE_X11=no HAVE_GLUT=no build=release libs -j4
+          make -C external/mupdf OUT=build/release clean
+          read -r -a mupdf_options <<< "$MUPDF_BUILD_OPTIONS"
+          make -C external/mupdf -j4 libs "${mupdf_options[@]}" CC="$CC" CXX="$CXX"
 
       - name: Fix Homebrew Tap Trust (macOS)
         if: matrix.os == 'macos-latest'
@@ -73,9 +102,6 @@ jobs:
           key: ${{ matrix.os }}-${{ matrix.cc }}
 
       - name: Configure CMake
-        env:
-          CC: ${{ matrix.cc }}
-          CXX: ${{ matrix.cxx }}
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug \
             -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
