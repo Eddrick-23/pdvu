@@ -83,64 +83,17 @@ The commands below work on macOS and Linux. Build on each target OS and architec
    ./build/release/pdvu /path/to/document.pdf
    ```
 
-## [Benchmarks](benchmark/benchmarks.md)
+## Benchmarks
 
-The following pdfs were used for testing
+Physical memory footprint while navigating, zooming, and searching using **Introduction to Algorithms (CLRS, 3rd edition)**.
 
-* Text
-  heavy: [CLRS 3rd edition](https://www.cs.mcgill.ca/~akroit/math/compsci/Cormen%20Introduction%20to%20Algorithms.pdf),
-  5.5mb, 1313 pages
-* Image
-  heavy: [Principles of Marketing 5th edition](https://api.pageplace.de/preview/DT0400.9781292443805_A44086878/preview-9781292443805_A44086878.pdf),
-  164.6mb, 743 pages. (Note that link goes to a free preview sample, not the one used in benchmarks)
+| Viewer | Workload mean (MiB) | Sampled peak (MiB) |
+|---|---:|---:|
+| `pdvu -j 1` | 22.48 | 27.55 |
+| `tdf -m 1 -p 1` | 590.28 | 1,023.08 |
 
-Viewers used
+![CLRS physical footprint comparison](benchmark/graphs/auto_text_heavy.png)
 
-* Preview GUI viewer on Mac, Version 11.0 (1069.7.1)
-* [tdf](https://github.com/itsjunetime/tdf) TUI viewer, Version 0.5.0, with -p 1 to limit prerendering
-* pdvu with caching enabled, tempfile based transmission, 1 worker thread
-
-Test Machine:
-
-- Chip:    Apple M3 Pro
-- Total Number of Cores: 11 (5 performance and 6 efficiency)
-- Memory: 18 GB
-- Software Version: Sequoia 15.7.1
-
-This is an automated benchmark using a python script with predifined inputs and the **physical memory footprint**
-measured at 0.5s intervals using the [footprint](https://www.unix.com/man_page/osx/1/footprint/) cli tool on macos.
-
-Why not measure RSS? This [video](https://developer.apple.com/videos/play/wwdc2018/416/) covers memory in depth, but the
-main idea is we want to know the physical footprint which consists of dirty memory + compressed memory (i.e. memory that
-cannot be reclaimed by the system)
-
-![image heavy benchmark](benchmark/graphs/auto_image_heavy.png)
-![text heavy benchmark](benchmark/graphs/auto_text_heavy.png)
-
-<table>
-<tr>
-<td>
-
-## Auto test (Image heavy)
-
-|         | MIN    | MAX     | Mean   |
-|---------|--------|---------|--------|
-| pdvu    | 68.69  | 309.38  | 225.03 |
-| tdf     | 101.08 | 1216.33 | 858.80 |
-| preview | 194.72 | 840.07  | 470.36 |
-
-</td>
-<td>
-
-## Auto test (Text heavy)
-
-|         | MIN    | MAX    | Mean   |
-|---------|--------|--------|--------|
-| pdvu    | 11.03  | 21.14  | 18.54  |
-| tdf     | 75.47  | 824.22 | 567.19 |
-| preview | 288.21 | 788.07 | 571.49 |
-
-</td>
-</tr>
-</table>
+Single run per viewer; viewer process only, excluding Ghostty.
+[Full results, setup, and methodology](benchmark/benchmarks.md).
 

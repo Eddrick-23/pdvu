@@ -18,31 +18,37 @@ def SET_TOOL(tool: str):
 NEXT_PAGE_KEY = {
     "pdvu": lambda: pyautogui.press("right"),
     "tdf": lambda: pyautogui.press("right"),
-    "Preview": lambda: pyautogui.hotkey("option", "down"),
 }
 
 PREV_PAGE_KEY = {
     "pdvu": lambda: pyautogui.press("left"),
     "tdf": lambda: pyautogui.press("left"),
-    "Preview": lambda: pyautogui.hotkey("option", "up"),
 }
 
 GO_TO_PAGE_INPUT_KEY = {
     "pdvu": lambda: pyautogui.press("g"),
     "tdf": lambda: pyautogui.press("g"),
-    "Preview": lambda: pyautogui.hotkey("command", "option", "g"),
+}
+
+ENTER_SEARCH_KEY = {
+    "pdvu": lambda: pyautogui.press("/"),
+    "tdf": lambda: pyautogui.press("/"),
+}
+
+EXIT_SEARCH_KEY = {
+    "pdvu": lambda: pyautogui.press("esc"),
+    # Escape only dismisses tdf's message; an empty query clears the search.
+    "tdf": lambda: pyautogui.press(["/", "enter"], interval=0.25),
 }
 
 # NOTE to allow zooming in tdf, we need to press g to put into the correct mode
 ZOOM_IN_KEY = {
     "pdvu": lambda: pyautogui.press("="),
     "tdf": lambda: pyautogui.press("o"),
-    "Preview": lambda: pyautogui.hotkey("command", "="),
 }
 ZOOM_OUT_KEY = {
     "pdvu": lambda: pyautogui.press("-"),
     "tdf": lambda: pyautogui.press("O"),
-    "Preview": lambda: pyautogui.hotkey("command", "-"),
 }
 
 
@@ -98,8 +104,6 @@ def FAST_SCROLL_LEFT(n: int):
 def SET_WINDOW_AND_MODE(tool: str):
     if tool == "tdf":
         pyautogui.press("z")
-    elif tool == "Preview":
-        pyautogui.hotkey("command", "2")
 
 
 def GO_TO_PAGE(n: int, sleep: float = 0.0):
@@ -108,6 +112,22 @@ def GO_TO_PAGE(n: int, sleep: float = 0.0):
     ENTER_VALUE(str(n))
     ENTER()
     pyautogui.sleep(sleep)
+
+
+def ENTER_SEARCH(query: str):
+    RESET_MODIFIERS()
+    ENTER_SEARCH_KEY[TOOL]()
+    ENTER_VALUE(query)
+
+
+def SUBMIT_SEARCH(sleep: float = 0.0):
+    ENTER()
+    pyautogui.sleep(sleep)
+
+
+def EXIT_SEARCH():
+    RESET_MODIFIERS()
+    EXIT_SEARCH_KEY[TOOL]()
 
 
 def ZOOM_IN(n: int, sleep: float = 0.0):

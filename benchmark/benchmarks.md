@@ -1,38 +1,55 @@
 # Benchmarks
-NOTE: Memory usage for TUI tools (tdf, pdvu) reflects process-only usage. The display overhead (rendering textures, window management) is offloaded to the host Terminal Emulator. In contrast, Preview figures include the full GUI stack cost, which may add extra memory overhead.
-## Stress test Memory Benchmark (To be updated using physical memory footprint instead of RSS)
-The benchmark is done by loading the pdf and the memory tracker, waiting for 10 seconds, then holding down the key to cycle through pages, all the way until we reach the last page, then cycling back. Memory usage is tracked and plotted as follows.
 
-This is to simulate a worst case scenario of loading pages rapidly as a user scrolls through. The automated benchmark is more indicative of actual performance
+## Results
 
-![image heavy benchmark](graphs/stress_test_image_heavy.png)
-![text heavy benchmark](graphs/stress_test_text_heavy.png)
+Recorded on 18 December 2026, with one run per viewer. All values are physical
+footprint in **MiB**.
 
-<table>
-<tr>
-<td>
+| Viewer | Baseline | Workload mean | Sampled peak | Post-idle |
+|---|---:|---:|---:|---:|
+| `pdvu -j 1` | 11.41 | 22.48 | 27.55 | 27.55 |
+| `tdf -m 1 -p 1` | 97.19 | 590.28 | 1,023.08 | 297.73 |
 
-## Stress test(Image heavy)
+![CLRS physical footprint comparison](graphs/auto_text_heavy.png)
 
-| Metric | MIN | MAX | Mean |
-|--------|-----|-----|------|
-| pdvu | 12.19 | 746.83 | 601.54 |
-| tdf | 95.63 | 1585.45 | 1112.48 |
-| preview | 131.67 | 1055.23 | 727.34 |
+## Setup
 
-</td>
-<td>
+| Item | Configuration |
+|---|---|
+| Document | [CLRS PDF](https://www.cs.mcgill.ca/~akroit/math/compsci/Cormen%20Introduction%20to%20Algorithms.pdf), 1,313 pages, 5.46 MiB |
+| Hardware | Apple M3 Pro, 18 GB memory |
+| Software | macOS 15.8.3, Ghostty 1.4.0, tdf 0.5.0 |
+| pdvu settings | One worker, caching enabled, default tempfile transmission |
 
-## Stress test(Text heavy)
+## Method
 
-| Metric | MIN | MAX | Mean |
-|--------|-----|-----|------|
-| pdvu | 13.03 | 38.58 | 27.98 |
-| tdf | 27.44 | 1021.14 | 925.94 |
-| preview | 160.70 | 275.56 | 240.92 |
+The [scripted workload](auto_script.py) navigates pages, zooms, and text searching. Each search is submitted, given a fixed three-second wait, then
+cleared before navigation continues.
 
-</td>
-</tr>
-</table>
+Memory is sampled every 0.5 seconds with macOS `footprint`, excluding the countdown:
 
-### More to be added in the future...
+- **Baseline:** mean during two seconds of idle before the workload.
+- **Workload mean:** mean during all scripted actions and pauses.
+- **Sampled peak:** highest sample across all measured phases.
+- **Post-idle:** final sample after five seconds of idle following the workload.
+
+Measurements cover the viewer process, excluding Ghostty. Physical footprint
+includes compressed/swapped memory; it is not resident RAM usage. 
+> Note: The fixed inputs do not guarantee identical render sizes(likely marginal difference) or completed searches (script interval adjusted to ensure renders are not skipped visually).
+
+## Reproduce
+
+Use release builds and a fresh viewer on page 1 for each run. Keep the Ghostty
+window size, font size, and display scaling the same. Launch one viewer at a time:
+
+```bash
+./build/release/pdvu -j 1 "samples/Cormen Introduction to Algorithms.pdf"
+samples/bin/tdf -m 1 -p 1 "samples/Cormen Introduction to Algorithms.pdf"
+```
+
+From another terminal, run the benchmark for that viewer, then focus the PDF window
+during the five-second countdown:
+
+```bash
+uv run benchmark/auto_script.py --trackmem pdvu  # replace pdvu with tdf for the other run
+```

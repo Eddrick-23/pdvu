@@ -1,9 +1,39 @@
-"""
-Class to parse json output from footprint cli tool into csv
-"""
+"""Parse footprint samples into phase-labelled CSV data and memory summaries."""
 
-import json
 import csv
+import json
+from statistics import fmean
+
+
+def summarize_samples(samples):
+    """Summarize completed phases; retain the sampled peak for partial runs."""
+    values = {phase: [] for phase in ("baseline", "workload", "post_idle")}
+    for sample in samples:
+        if sample["phase_complete"]:
+            values[sample["phase"]].append(sample["physical_footprint_mib"])
+
+    return {
+        "baseline_mib": fmean(values["baseline"]) if values["baseline"] else None,
+        "workload_mean_mib": fmean(values["workload"]) if values["workload"] else None,
+        "sampled_peak_mib": max(
+            (sample["physical_footprint_mib"] for sample in samples), default=None
+        ),
+        "post_idle_mib": values["post_idle"][-1] if values["post_idle"] else None,
+    }
+
+
+def print_memory_summary(samples, label="Physical footprint"):
+    summary = summarize_samples(samples)
+    print(f"{label} (MiB):")
+    for name, key in (
+        ("Baseline mean", "baseline_mib"),
+        ("Workload mean", "workload_mean_mib"),
+        ("Sampled peak (all measured phases)", "sampled_peak_mib"),
+        ("Post-idle (final sample)", "post_idle_mib"),
+    ):
+        value = summary[key]
+        formatted = f"{value:.2f}" if value is not None else "N/A (incomplete or no samples)"
+        print(f"  {name}: {formatted}")
 
 
 class JsonParser:
@@ -19,33 +49,47 @@ class JsonParser:
     def parse_and_write(self):
         data = self.parse_data()
         self.write_to_csv(data)
+        print_memory_summary(data)
 
-    def parse_data(self) -> dict:
-        """
-        parse a sample extracting time stamp and total footprint
-        """
-        footprint_data = {}  # entry, footprint_mb
-        start_time = None
+    def parse_data(self) -> list[dict]:
+        """Exclude countdown/cleanup samples and classify by measurement phase."""
+        benchmark = self.data.get("benchmark")
+        if benchmark is None:
+            raise ValueError("Missing benchmark phase timestamps; rerun the benchmark.")
+
+        phases = benchmark["phases"]
+        if not phases:
+            return []
+
+        start_ns = phases["baseline"]["start_ns"]
+        end_ns = benchmark["end_ns"]
+        footprint_data = []
         for sample in self.data["samples"]:
-            total_footprint_mb = sample.get("total footprint") / (1024 * 1024)
-            time_stamp = sample.get("start_time").get("wall_time_s")
-            if not start_time:
-                start_time = time_stamp
+            timestamp_ns = sample["start_time"]["mach_absolute_time_ns"]
+            if not start_ns <= timestamp_ns < end_ns:
+                continue
 
-            rel_time = time_stamp - start_time
-
-            footprint_data[round(rel_time, 2)] = round(total_footprint_mb, 2)
+            for phase, window in phases.items():
+                phase_end_ns = window["end_ns"]
+                if window["start_ns"] <= timestamp_ns < (
+                    phase_end_ns if phase_end_ns is not None else end_ns
+                ):
+                    footprint_data.append({
+                        "time": (timestamp_ns - start_ns) / 1_000_000_000,
+                        "physical_footprint_mib": sample["total footprint"] / (1024 * 1024),
+                        "phase": phase,
+                        "phase_complete": phase_end_ns is not None,
+                    })
+                    break
 
         return footprint_data
 
-    def write_to_csv(self, data: dict):
-        """
-        write the parsed json data into a csv file
-        """
+    def write_to_csv(self, data: list[dict]):
         with open(self.out_path, "w", newline="") as f:
-            writer = csv.writer(f)
-            writer.writerow(["time", "physical_footprint_mb"])
-            for time, physical_footprint_mb in data.items():
-                writer.writerow([time, physical_footprint_mb])
+            writer = csv.DictWriter(
+                f, fieldnames=["time", "physical_footprint_mib", "phase", "phase_complete"]
+            )
+            writer.writeheader()
+            writer.writerows(data)
 
         print(f"Parsed Json into CSV at output path: {self.out_path}")
