@@ -83,26 +83,17 @@ The commands below work on macOS and Linux. Build on each target OS and architec
    ./build/release/pdvu /path/to/document.pdf
    ```
 
-## [Benchmarks](benchmark/benchmarks.md)
+## Benchmarks
 
-The text-heavy PDF captures below were recorded on 18 December 2026 using an
-Apple M3 Pro with 18 GB memory, macOS 15.8.3, and Ghostty 1.4.0. Measurements cover
-the viewer process only, sampled every 0.5 seconds; the countdown is excluded.
+Physical memory footprint while navigating, zooming, and searching using **Introduction to Algorithms (CLRS, 3rd edition)**.
 
-The workload includes page navigation, zooming, and searches for `tree` and `the`,
-with a fixed three-second wait after each search submission before exiting search.
+| Viewer | Workload mean (MiB) | Sampled peak (MiB) |
+|---|---:|---:|
+| `pdvu -j 1` | 22.48 | 27.55 |
+| `tdf -m 1 -p 1` | 590.28 | 1,023.08 |
 
-These are single-run results using pdvu with one worker (`-j 1` / default) and
-tdf 0.5.0 with `-m 1 -p 1`.
-Physical footprint includes compressed/swapped memory and is not resident RAM usage.
+![CLRS physical footprint comparison](benchmark/graphs/auto_text_heavy.png)
 
-| Viewer / captured configuration | Baseline (MiB) | Workload mean (MiB) | Sampled peak (MiB) | Post-idle (MiB) |
-|---|---:|---:|---:|---:|
-| pdvu, 1 worker (`-j 1` / default) | 11.41 | 22.48 | 27.55 | 27.55 |
-| tdf, `-m 1 -p 1` | 97.19 | 590.28 | 1,023.08 | 297.73 |
-
-![Text-heavy PDF physical footprint comparison including search](benchmark/graphs/auto_text_heavy.png)
-
-See the [benchmark details](benchmark/benchmarks.md) for the PDF, phase definitions, and reproduction commands. 
-The standardized settings are `pdvu -j 1` and `tdf -m 1 -p 1`. 
+Single run per viewer; viewer process only, excluding Ghostty.
+[Full results, setup, and methodology](benchmark/benchmarks.md).
 
