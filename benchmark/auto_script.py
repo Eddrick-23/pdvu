@@ -23,6 +23,9 @@ from actions import (
     GO_TO_PAGE,
     SET_TOOL,
     SET_WINDOW_AND_MODE,
+    ENTER_SEARCH,
+    SUBMIT_SEARCH,
+    EXIT_SEARCH,
 )
 from json_parser import JsonParser
 
@@ -51,8 +54,8 @@ pids = [int(p) for p in result.stdout.split()]
 if not pids:
     raise RuntimeError(f"{args.tool} is not running")
 
-#Note tools may have multiple processes under the same name
-#Usually taking the last one is the correct one
+# Note tools may have multiple processes under the same name
+# Usually taking the last one is the correct one
 pid = pids[-1]
 print(f"pid found: {pid}")
 proc = None
@@ -151,7 +154,7 @@ try:
 
     FAST_SCROLL_RIGHT(30)
 
-    GO_TO_PAGE(223, 1)  # 223 is a heavy page in the image heavy pdf
+    GO_TO_PAGE(223, 1)
 
     FAST_SCROLL_LEFT(50)
 
@@ -161,10 +164,14 @@ try:
     SCROLL_LEFT(5)
     ZOOM_OUT(3, 0.5)
 
+    ENTER_SEARCH("tree")
+    SUBMIT_SEARCH(3)
+    EXIT_SEARCH()
+
     FAST_SCROLL_RIGHT(40)
 
     ZOOM_IN(3, 0.5)
-    GO_TO_PAGE(320, 1)  # 320 is a heavy page in the image heavy pdf
+    GO_TO_PAGE(320, 1)
     ZOOM_OUT(3, 0.5)
 
     SCROLL_LEFT(10)
@@ -172,6 +179,11 @@ try:
     FAST_SCROLL_LEFT(30)
 
     GO_TO_PAGE(500, 0.5)
+
+    ENTER_SEARCH("the")
+    SUBMIT_SEARCH(3)
+    EXIT_SEARCH()
+
     GO_TO_PAGE(540, 0.5)
     GO_TO_PAGE(73, 0.5)
     FAST_SCROLL_LEFT(10)

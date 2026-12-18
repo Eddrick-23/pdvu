@@ -85,62 +85,24 @@ The commands below work on macOS and Linux. Build on each target OS and architec
 
 ## [Benchmarks](benchmark/benchmarks.md)
 
-The following pdfs were used for testing
+The text-heavy PDF captures below were recorded on 18 December 2026 using an
+Apple M3 Pro with 18 GB memory, macOS 15.8.3, and Ghostty 1.4.0. Measurements cover
+the viewer process only, sampled every 0.5 seconds; the countdown is excluded.
 
-* Text
-  heavy: [CLRS 3rd edition](https://www.cs.mcgill.ca/~akroit/math/compsci/Cormen%20Introduction%20to%20Algorithms.pdf),
-  5.5mb, 1313 pages
-* Image
-  heavy: [Principles of Marketing 5th edition](https://api.pageplace.de/preview/DT0400.9781292443805_A44086878/preview-9781292443805_A44086878.pdf),
-  164.6mb, 743 pages. (Note that link goes to a free preview sample, not the one used in benchmarks)
+The workload includes page navigation, zooming, and searches for `tree` and `the`,
+with a fixed three-second wait after each search submission before exiting search.
 
-Viewers used
+These are single-run results using pdvu with one worker (`-j 1` / default) and
+tdf 0.5.0 with `-m 1 -p 1`.
+Physical footprint includes compressed/swapped memory and is not resident RAM usage.
 
-* Preview GUI viewer on Mac, Version 11.0 (1069.7.1)
-* [tdf](https://github.com/itsjunetime/tdf) TUI viewer, Version 0.5.0, with -p 1 to limit prerendering
-* pdvu with caching enabled, tempfile based transmission, 1 worker thread
+| Viewer / captured configuration | Baseline (MiB) | Workload mean (MiB) | Sampled peak (MiB) | Post-idle (MiB) |
+|---|---:|---:|---:|---:|
+| pdvu, 1 worker (`-j 1` / default) | 11.41 | 22.48 | 27.55 | 27.55 |
+| tdf, `-m 1 -p 1` | 97.19 | 590.28 | 1,023.08 | 297.73 |
 
-Test Machine:
+![Text-heavy PDF physical footprint comparison including search](benchmark/graphs/auto_text_heavy.png)
 
-- Chip:    Apple M3 Pro
-- Total Number of Cores: 11 (5 performance and 6 efficiency)
-- Memory: 18 GB
-- Software Version: Sequoia 15.7.1
-
-This is an automated benchmark using a python script with predifined inputs and the **physical memory footprint**
-measured at 0.5s intervals using the [footprint](https://www.unix.com/man_page/osx/1/footprint/) cli tool on macos.
-
-Why not measure RSS? This [video](https://developer.apple.com/videos/play/wwdc2018/416/) covers memory in depth, but the
-main idea is we want to know the physical footprint which consists of dirty memory + compressed memory (i.e. memory that
-cannot be reclaimed by the system)
-
-![image heavy benchmark](benchmark/graphs/auto_image_heavy.png)
-![text heavy benchmark](benchmark/graphs/auto_text_heavy.png)
-
-<table>
-<tr>
-<td>
-
-## Auto test (Image heavy)
-
-|         | MIN    | MAX     | Mean   |
-|---------|--------|---------|--------|
-| pdvu    | 68.69  | 309.38  | 225.03 |
-| tdf     | 101.08 | 1216.33 | 858.80 |
-| preview | 194.72 | 840.07  | 470.36 |
-
-</td>
-<td>
-
-## Auto test (Text heavy)
-
-|         | MIN    | MAX    | Mean   |
-|---------|--------|--------|--------|
-| pdvu    | 11.03  | 21.14  | 18.54  |
-| tdf     | 75.47  | 824.22 | 567.19 |
-| preview | 288.21 | 788.07 | 571.49 |
-
-</td>
-</tr>
-</table>
+See the [benchmark details](benchmark/benchmarks.md) for the PDF, phase definitions, and reproduction commands. 
+The standardized settings are `pdvu -j 1` and `tdf -m 1 -p 1`. 
 
