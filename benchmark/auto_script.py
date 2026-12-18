@@ -11,8 +11,8 @@ from pathlib import Path
 import signal
 import time
 import argparse
+import json
 import subprocess
-import sys
 from actions import (
     SCROLL_LEFT,
     SCROLL_RIGHT,
@@ -25,6 +25,10 @@ from actions import (
     SET_WINDOW_AND_MODE,
 )
 from json_parser import JsonParser
+
+BASELINE_SECONDS = 2.0
+POST_IDLE_SECONDS = 5.0
+SAMPLE_INTERVAL_SECONDS = 0.5
 
 parser = argparse.ArgumentParser(
     description="Automated script to benchmark tdf file by simulating keypresses"
@@ -70,7 +74,7 @@ if args.trackmem:
             "-p",
             str(pid),
             "--sample",
-            "0.5",
+            str(SAMPLE_INTERVAL_SECONDS),
             "--json",
             str(json_output_path),
             "--noCategories",
@@ -90,9 +94,39 @@ def stop_tracker():
             proc.wait(timeout=5)
         except (psutil.NoSuchProcess, subprocess.TimeoutExpired):
             proc.kill()
+            proc.wait()
 
 
 interrupted = False
+phases = {}
+
+
+def start_phase(name):
+    # Python's monotonic clock and footprint's mach_absolute_time_ns use
+    # the same macOS clock, independently of wall-clock epoch or adjustments.
+    phases[name] = {"start_ns": time.monotonic_ns(), "end_ns": None}
+
+
+def end_phase(name):
+    phases[name]["end_ns"] = time.monotonic_ns()
+
+
+def write_results(measurement_end_ns):
+    # Keep the phase boundaries with the raw samples for reproducible parsing.
+    with open(json_output_path) as f:
+        data = json.load(f)
+    data["benchmark"] = {
+        "phases": phases,
+        "end_ns": measurement_end_ns,
+        "sample_interval_s": SAMPLE_INTERVAL_SECONDS,
+        "baseline_s": BASELINE_SECONDS,
+        "post_idle_s": POST_IDLE_SECONDS,
+    }
+    with open(json_output_path, "w") as f:
+        json.dump(data, f)
+
+    print("Parsing data to csv")
+    JsonParser(json_output_path, csv_output_path).parse_and_write()
 
 
 try:
@@ -100,6 +134,13 @@ try:
     for i in range(5, 0, -1):
         print(i)
         time.sleep(1)
+
+    if args.trackmem:
+        print(f"Measuring baseline for {BASELINE_SECONDS:g}s...")
+        start_phase("baseline")
+        time.sleep(BASELINE_SECONDS)
+        end_phase("baseline")
+        start_phase("workload")
 
     SET_WINDOW_AND_MODE(args.tool)
 
@@ -135,28 +176,26 @@ try:
     GO_TO_PAGE(73, 0.5)
     FAST_SCROLL_LEFT(10)
     GO_TO_PAGE(1)
+
+    if args.trackmem:
+        end_phase("workload")
+        print(f"Measuring post-idle memory for {POST_IDLE_SECONDS:g}s...")
+        start_phase("post_idle")
+        time.sleep(POST_IDLE_SECONDS)
+        end_phase("post_idle")
 except KeyboardInterrupt:
     print("Benchmark interrupted")
+    interrupted = True
+finally:
+    measurement_end_ns = time.monotonic_ns()
     stop_tracker()
 
     if args.trackmem:
-        print("Parsing data to csv")
-        parser = JsonParser(json_output_path, csv_output_path)
-        parser.parse_and_write()
+        write_results(measurement_end_ns)
 
-    interrupted = True
-    print("TEST END")
-finally:
     if not interrupted:
-        stop_tracker()
-
-        if args.trackmem:
-            print("Parsing data to csv")
-            parser = JsonParser(json_output_path, csv_output_path)
-            parser.parse_and_write()
-
         print("Ending in")
         for i in range(5, 0, -1):
             print(i)
             time.sleep(1)
-        print("TEST END")
+    print("TEST END")
