@@ -3,8 +3,6 @@
 ![License](https://img.shields.io/badge/license-AGPL%20v3-blue)
 ![Language](https://img.shields.io/badge/language-C%2B%2B23-orange)
 
-<u>__This project is still in progress, large changes to the codebase expected__</u>
-
 **pdvu** is a high-performance, terminal-based PDF viewer written in C++.
 
 ## Features
@@ -14,51 +12,75 @@
     - No prefetching
     - Cache only heavy pages
 - Multithreaded rendering
-- Tempfile and Posix Shared Memory Transmission
+- Tempfile and Posix Shared Memory Transmission formats
 - Page Zooming and Panning
-- text searching (in a future update)
+- text searching
 
 ## Requirements
 
-* **MacOS (have not tested on linux platform yet)**
-* **C++23 Compiler**
-* **CMake** 3.31
+* **macOS or Linux**
+* **C compiler and C++23 compiler**
+* **CMake** 3.31 or newer
+* **Git**, **GNU Make**, and **pkg-config**
+* **binutils** on Linux (provides the linker and optional `strip` tool); Xcode Command Line Tools on macOS
 * **MuPDF** (Built as a static library)
 * **Terminal Emulator** with Kitty Graphics Protocol support. E.g. `Kitty`, `Ghostty`, `Wezterm`
 
 ## Installation & Build
 
-> Curretly only supporting build from source
+> Currently only supporting build from source.
 
 `pdvu` links statically against MuPDF. You must have the MuPDF source available in the `external` directory.
 
-1. **Clone the repository(with submodules):**
+The commands below work on macOS and Linux. Build on each target OS and architecture using its native toolchain.
+
+1. **Clone the repository (with submodules):**
+
    ```bash
-   git clone --recursive https://github.com/Eddrick-23/pdvu.git
+   git clone --recurse-submodules https://github.com/Eddrick-23/pdvu.git
    cd pdvu
    ```
-   > if you cloned normally . fetch the submodule by running: `git submodule update --init --recursive`
+
+   If you already cloned without submodules, run `git submodule update --init --recursive`.
 
 2. **Prepare MuPDF:**
-   Place the MuPDF source code in `external/mupdf` and build the static libraries (`libmupdf.a`, `libmupdf-third.a`).
+
+   From the project root, build the static libraries (`libmupdf.a`, `libmupdf-third.a`) with the standard release
+   settings and a reduced set of bundled fonts:
+
    ```bash
-   cd external/mupdf
-   make HAVE_X11=no HAVE_GLUT=no build=release libs -j4
+   make -C external/mupdf -j4 libs \
+     build=release \
+     OUT=build/release \
+     HAVE_X11=no \
+     HAVE_GLUT=no \
+     tofu=yes \
+     tofu_cjk_ext=yes
    ```
 
+   Use `build=release` for normal builds or `build=small` for a smaller binary. Keep `OUT=build/release` for either option.
+   The font options reduce size but may limit fallback coverage in PDFs without embedded fonts.
+
+   Before changing build options, run `make -C external/mupdf OUT=build/release clean`.
+
 3. **Build pdvu:**
+
+   Run from the project root:
+
    ```bash
-   #Run from project root
-   cd ../.. 
-   
    # Configure
-   cmake -S . -B build/release -DCMAKE_BUILD_TYPE=Release
+   cmake -S . -B build/release \
+     -DCMAKE_BUILD_TYPE=Release \
+     -DBUILD_TESTING=OFF
 
    # Build
-   cmake --build build/release
+   cmake --build build/release --target pdvu --parallel 4
+
+   # Optional: remove local symbols (macOS and Linux)
+   strip -x build/release/pdvu
 
    # Run
-   ./build/release/pdvu <path to pdf>
+   ./build/release/pdvu /path/to/document.pdf
    ```
 
 ## [Benchmarks](benchmark/benchmarks.md)
