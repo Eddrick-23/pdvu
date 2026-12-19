@@ -85,6 +85,29 @@ The commands below work on macOS and Linux. Build on each target OS and architec
    ./build/release/pdvu /path/to/document.pdf
    ```
 
+## Usage
+
+```bash
+<path to pdvu> [options] /path/to/document.pdf
+```
+
+| Flag                              | Description                                                                        | Default         |
+|-----------------------------------|------------------------------------------------------------------------------------|-----------------|
+| `-j N`, `--jobs N`, `--threads N` | Set the number of rendering worker threads, limited to the available CPU threads.  | `1`             |
+| `--ICC`                           | Enable ICC colour management. May slow down parsing.                               | Disabled        |
+| `--shm`                           | Use POSIX shared memory for image transmission.                                    | Temporary files |
+| `--nocache`                       | Disable pdvu's rendered-page and display-list caches. MuPDF's cache is unaffected. | Caching enabled |
+| `--log`                           | Enable logging to `/tmp/pdvu.log`.                                                 | Disabled        |
+| `--license`                       | Print license information and exit.                                                | —               |
+| `-h`, `--help`                    | Print command-line help and exit.                                                  | —               |
+
+> NOTE: Shared memory can theoretically be faster, but the
+> [Kitty Graphics Protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/#the-transmission-medium)
+> requires terminals to unlink and close POSIX shared-memory objects after reading them. The same object cannot be
+> reopened by name for later transfers, so pdvu retains cached pixel data in RAM and copies it into a new shared-memory
+> buffer when resending a cached page. Temporary files can be reused without this extra copy, so they are the default.
+> Use `--shm` if it improves performance for your setup.
+
 ## Benchmarks
 
 Physical memory footprint while navigating, zooming, and searching using **Introduction to Algorithms (CLRS, 3rd
