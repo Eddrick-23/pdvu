@@ -12,8 +12,8 @@
 - [Features](#features)
 - [Requirements](#requirements)
 - [Installation & Build](#installation--build)
-  - [Download a release binary](#download-a-release-binary)
-  - [Build from source](#build-from-source)
+    - [Download a release binary](#download-a-release-binary)
+    - [Build from source](#build-from-source)
 - [Usage](#usage)
 - [Benchmarks](#benchmarks)
 
@@ -32,7 +32,6 @@
 
 * **macOS or Linux**
 * **Terminal Emulator** with Kitty Graphics Protocol support. E.g. `Kitty`, `Ghostty`, `Wezterm`
-* **Terminal window** of at least **80 columns × 40 rows**
 
 Building from source also requires:
 
@@ -48,7 +47,7 @@ Building from source also requires:
 
 1. Open the [Releases page](https://github.com/Eddrick-23/pdvu/releases) and download an available binary matching your
    OS
-   and CPU architecture. Use `macos-arm64` for Apple Silicon or the matching `linux-x86_64` for Linus with Intel/AMD.
+   and CPU architecture. Use `macos-arm64` for Apple Silicon or the matching `linux-x86_64` for Linux with Intel/AMD.
    For different architectures, you will need to [Build from source](#build-from-source).
 2. In a terminal, open the folder containing the download, rename it to `pdvu`, and make it executable. For example,
    with the macOS Apple Silicon binary:
@@ -140,7 +139,7 @@ The commands below work on macOS and Linux. Build on each target OS and architec
 ## Benchmarks
 
 Physical memory footprint while navigating, zooming, and searching using **Introduction to Algorithms (CLRS, 3rd
-edition)**.
+edition)**. Benchmarks are done against [tdf](https://github.com/itsjunetime/tdf), another terminal pdf viewer.
 
 | Viewer          | Workload mean (MiB) | Sampled peak (MiB) |
 |-----------------|--------------------:|-------------------:|
