@@ -5,6 +5,8 @@
 
 **pdvu** is a high-performance, terminal-based PDF viewer written in C++.
 
+<img src="docs/example.png" alt="App screenshot" width="800">
+
 ## Features
 
 - Low memory footprint
@@ -85,12 +87,13 @@ The commands below work on macOS and Linux. Build on each target OS and architec
 
 ## Benchmarks
 
-Physical memory footprint while navigating, zooming, and searching using **Introduction to Algorithms (CLRS, 3rd edition)**.
+Physical memory footprint while navigating, zooming, and searching using **Introduction to Algorithms (CLRS, 3rd
+edition)**.
 
-| Viewer | Workload mean (MiB) | Sampled peak (MiB) |
-|---|---:|---:|
-| `pdvu -j 1` | 22.48 | 27.55 |
-| `tdf -m 1 -p 1` | 590.28 | 1,023.08 |
+| Viewer          | Workload mean (MiB) | Sampled peak (MiB) |
+|-----------------|--------------------:|-------------------:|
+| `pdvu -j 1`     |               22.48 |              27.55 |
+| `tdf -m 1 -p 1` |              590.28 |           1,023.08 |
 
 ![CLRS physical footprint comparison](benchmark/graphs/auto_text_heavy.png)
 
