@@ -48,7 +48,7 @@ inline const std::unordered_map<int, std::string_view> box_double_line = {
 namespace TUI {
 // min dimensions for displaying guard message
 inline constexpr int MIN_ROWS = 40;
-inline constexpr int MIN_COLS = 40;
+inline constexpr int MIN_COLS = 80;
 
 /**
  * @brief Returns the escape sequence that moves the cursor to `row` and prints
