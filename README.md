@@ -7,6 +7,16 @@
 
 <img src="docs/example.png" alt="App screenshot" width="800">
 
+## Contents
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Installation & Build](#installation--build)
+  - [Download a release binary](#download-a-release-binary)
+  - [Build from source](#build-from-source)
+- [Usage](#usage)
+- [Benchmarks](#benchmarks)
+
 ## Features
 
 - Low memory footprint
@@ -21,16 +31,35 @@
 ## Requirements
 
 * **macOS or Linux**
+* **Terminal Emulator** with Kitty Graphics Protocol support. E.g. `Kitty`, `Ghostty`, `Wezterm`
+* **Terminal window** of at least **80 columns × 40 rows**
+
+Building from source also requires:
+
 * **C compiler and C++23 compiler**
 * **CMake** 3.31 or newer
 * **Git**, **GNU Make**, and **pkg-config**
 * **binutils** on Linux (provides the linker and optional `strip` tool); Xcode Command Line Tools on macOS
 * **MuPDF** (Built as a static library)
-* **Terminal Emulator** with Kitty Graphics Protocol support. E.g. `Kitty`, `Ghostty`, `Wezterm`
 
 ## Installation & Build
 
-> Currently only supporting build from source.
+### Download a release binary
+
+1. Open the [Releases page](https://github.com/Eddrick-23/pdvu/releases) and download an available binary matching your
+   OS
+   and CPU architecture. Use `macos-arm64` for Apple Silicon or the matching `linux-x86_64` for Linus with Intel/AMD.
+   For different architectures, you will need to [Build from source](#build-from-source).
+2. In a terminal, open the folder containing the download, rename it to `pdvu`, and make it executable. For example,
+   with the macOS Apple Silicon binary:
+
+   ```bash
+   mv pdvu-v0.1.0-macos-arm64 pdvu
+   chmod +x pdvu
+   ./pdvu /path/to/document.pdf
+   ```
+
+### Build from source
 
 `pdvu` links statically against MuPDF. You must have the MuPDF source available in the `external` directory.
 
