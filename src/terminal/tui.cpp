@@ -1,5 +1,6 @@
 #include "tui.h"
 
+#include <array>
 #include <cassert>
 #include <chrono>
 #include <cstddef>
@@ -11,29 +12,24 @@
 #include "kitty.h"
 #include "terminal.h"
 #include "tui_internal.h"
-#include "utils/resize_debouncer.h"
 
 namespace TUI::helplist {
-static constexpr std::array<std::array<std::string_view, 2>, 15> help_text = {
-    {
-        {"->", "Next Page"},
-        {"<-", "Previous Page"},
-        {"q", "Quit"},
-        {"g", "Go to Page"},
-        {"Esc", "Exit input textbox"},
-        {"/ or shift+f", "Find text"},  // TODO
-        {"w", "Pan up"},
-        {"a", "Pan left"},
-        {"s", "Pan down"},
-        {"d", "Pan right"},
-        {"r", "Rotate clockwise 90 degrees"},
-        {"+ or =", "Zoom in"},
-        {"- or _", "Zoom out"},
-        {"z", "Zoom to fit and reset viewport"},
-        {"?", "Help page"},
-    },
-};
-}
+static constexpr auto help_text = std::to_array<std::array<std::string_view, 2>>({
+    {"<- | ->", "Previous / next page"},
+    {"g", "Go to page"},
+    {"/", "Find text / edit search query"},
+    {"n | N", "Next / previous matching page (search results)"},
+    {"w|a|s|d", "Pan up/left/down/right"},
+    {"+ | =", "Zoom in"},
+    {"- | _", "Zoom out"},
+    {"z", "Reset zoom to fit"},
+    {"r", "Rotate clockwise 90 degrees"},
+    {"Enter", "Submit page number / search"},
+    {"Esc", "Close help or cancel input/search"},
+    {"?", "Open help"},
+    {"q", "Quit (browse/help)"},
+});
+}  // namespace TUI::helplist
 
 namespace TUI {
 std::string add_centered(int row, int term_width, const std::string& text, int text_length) {
@@ -270,11 +266,23 @@ std::string help_overlay(const TermSize& ts) {
   // key text in orange, middle aligned
   // description text in white, left aligned
   constexpr int key_col_width = 15;
+  static_assert(helplist::help_text.size() <= box_height - 2,
+                "Help rows must fit below the column header and above the bottom border");
+  static_assert(
+      [] {
+        for (const auto& [key, description] : helplist::help_text) {
+          if (key.size() > key_col_width || description.size() > box_width - 2 - key_col_width) {
+            return false;
+          }
+        }
+        return true;
+      }(),
+      "Help text must fit within the existing columns");
   int text_start_row = 11;
   result += terminal::move_cursor(text_start_row, box_start_col + 1);
   result += std::format("{}{}{}", TermColor::BlackBg, TermColor::WhiteFg, TermText::BoldText);
   result += helpers::centre_with_space(key_col_width, "Key");
-  result += " Description";
+  result += "Description";
   // key text is centered, description text is left aligned
   result += TermText::ResetBold;
   for (auto [key_text, desc_text] : helplist::help_text) {
